@@ -7,6 +7,7 @@
   <!-- Offline Local Three.js r128 & Cloud Config -->
   <script src="./vendor/three.min.js"></script>
   <script src="./cloud-config.js"></script>
+  <script src="./cloud-sync.js"></script>
 
   <style>
     :root {
@@ -1156,6 +1157,7 @@
         <span id="prize-badge" hidden>🎁 可扭蛋 × 1</span>
       </div>
 
+      <small id="kiosk-sync-status" role="status" hidden></small>
       <div class="mobile-top-row">
         <div class="game-hud">
           <div class="round-stat" id="timer-stat">
@@ -1284,6 +1286,17 @@
         <button type="button" class="teacher-close" id="btn-teacher-close">✕ 關閉</button>
       </div>
 
+      <div class="teacher-group" id="kiosk-cloud-access" hidden>
+        <label>跨電腦同步</label>
+        <form class="teacher-actions" id="kiosk-cloud-form">
+          <input type="email" name="email" autocomplete="username" placeholder="大螢幕帳號" aria-label="大螢幕帳號" required />
+          <input type="password" name="password" autocomplete="current-password" placeholder="密碼" aria-label="大螢幕密碼" required />
+          <button type="submit">登入大螢幕</button>
+        </form>
+        <button type="button" id="kiosk-cloud-logout" hidden>登出大螢幕</button>
+        <small id="kiosk-cloud-message" role="status"></small>
+      </div>
+
       <div class="teacher-group">
         <label>賓果圖鑑模式</label>
         <div class="teacher-pills" id="setting-board-mode">
@@ -1376,10 +1389,12 @@
     }
 
     const CLOUD_CFG = window.XMAS_CLOUD_CONFIG || {};
-    const CLOUD_DB_URL = String(CLOUD_CFG.databaseURL || '').trim().replace(/\/+$/, '');
-    const STATION_NAME = new URLSearchParams(window.location.search).get('station')
-      || String(CLOUD_CFG.defaultStation || '主舞台大屏');
+    const cloud = window.XmasCloud.forRole('kiosk');
+    const STATION_NAME = (new URLSearchParams(window.location.search).get('station')?.trim()
+      || String(CLOUD_CFG.defaultStation || '主舞台大屏')).slice(0, 80);
     const CLOUD_QUEUE_KEY = 'christmas-gift-grab-cloud-queue-v1';
+    let cloudSignedIn = false;
+    let flushingCloudQueue = false;
 
     function loadCloudQueue() {
       try {
@@ -1395,31 +1410,32 @@
     }
 
     async function flushCloudQueue() {
-      if (!CLOUD_DB_URL) return;
-      const queue = loadCloudQueue();
-      if (!queue.length) return;
-      const remaining = [];
-      for (const item of queue) {
-        try {
-          const res = await fetch(`${CLOUD_DB_URL}/redemptions.json`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(item)
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        } catch {
-          remaining.push(item);
+      if (!cloudSignedIn || !navigator.onLine || flushingCloudQueue) return;
+      flushingCloudQueue = true;
+      try {
+        let remaining = false;
+        for (const item of loadCloudQueue()) {
+          if (!cloudSignedIn) break;
+          const { ticketId, ...ticket } = item;
+          try {
+            await cloud.submitTicket(ticketId, ticket);
+            saveCloudQueue(loadCloudQueue().filter((queued) => queued.ticketId !== ticketId
+              || queued.timestamp !== ticket.timestamp));
+          } catch {
+            remaining = true;
+          }
         }
+        if (cloudSignedIn) setKioskSyncStatus(remaining
+          ? '兌換紀錄待上傳，將自動重試' : '雲端同步已連線');
+      } finally {
+        flushingCloudQueue = false;
       }
-      saveCloudQueue(remaining);
     }
 
     async function syncRemoteSettingsFromCloud() {
-      if (!CLOUD_DB_URL) return;
+      if (!cloudSignedIn || !navigator.onLine) return;
       try {
-        const res = await fetch(`${CLOUD_DB_URL}/settings.json`, { cache: 'no-store' });
-        if (!res.ok) return;
-        const data = await res.json();
+        const data = await cloud.read('settings');
         if (!data || typeof data !== 'object') return;
         let changed = false;
         if ([30, 50, 60, 90].includes(Number(data.roundSeconds)) && Number(data.roundSeconds) !== kioskConfig.roundSeconds) {
@@ -1458,23 +1474,77 @@
       log.unshift(fullEntry);
       try { localStorage.setItem(KIOSK_LOG_KEY, JSON.stringify(log.slice(0, 50))); } catch {}
 
-      if (CLOUD_DB_URL) {
+      if (cloud.enabled) {
         const queue = loadCloudQueue();
-        queue.push(fullEntry);
+        queue.push({ ...fullEntry, ticketId: fullEntry.code });
         saveCloudQueue(queue);
         flushCloudQueue();
       }
     }
 
-    if (CLOUD_DB_URL) {
-      window.addEventListener('online', flushCloudQueue);
-      setInterval(flushCloudQueue, 12000);
-      setInterval(syncRemoteSettingsFromCloud, 8000);
-      setTimeout(() => {
+    function setKioskSyncStatus(text) {
+      document.getElementById('kiosk-sync-status').textContent = text;
+      document.getElementById('kiosk-cloud-message').textContent = text;
+    }
+
+    function initKioskCloud() {
+      if (!cloud.enabled) return;
+      const form = document.getElementById('kiosk-cloud-form');
+      const logout = document.getElementById('kiosk-cloud-logout');
+      const submit = form.querySelector('button[type="submit"]');
+      document.getElementById('kiosk-cloud-access').hidden = false;
+      document.getElementById('kiosk-sync-status').hidden = false;
+      const queue = loadCloudQueue();
+      if (queue.some((ticket) => !ticket.ticketId)) {
+        saveCloudQueue(queue.map((ticket) => ticket.ticketId
+          ? ticket : { ...ticket, ticketId: ticket.code }));
+      }
+      function showSession(signedIn) {
+        cloudSignedIn = signedIn;
+        form.hidden = signedIn;
+        logout.hidden = !signedIn;
+        setKioskSyncStatus(signedIn ? '已登入，正在同步…' : '雲端同步待登入（長按遊戲標題）');
+        if (!signedIn) return;
         flushCloudQueue();
         syncRemoteSettingsFromCloud();
-      }, 1500);
+      }
+      submit.disabled = true;
+      cloud.restore().then(showSession).catch(() => {
+        setKioskSyncStatus('暫時無法連線，請在教師設定中重試登入');
+      }).finally(() => { submit.disabled = false; });
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        submit.disabled = true;
+        const password = form.elements.password.value;
+        form.elements.password.value = '';
+        try {
+          await cloud.signIn(form.elements.email.value.trim(), password);
+          showSession(true);
+        } catch {
+          setKioskSyncStatus('登入失敗，請確認大螢幕帳號、密碼與網路');
+        } finally {
+          submit.disabled = false;
+        }
+      });
+      logout.addEventListener('click', async () => {
+        try {
+          await cloud.signOut();
+          showSession(false);
+        } catch {
+          setKioskSyncStatus('登出失敗，請重試');
+        }
+      });
+      window.addEventListener('online', () => {
+        flushCloudQueue();
+        syncRemoteSettingsFromCloud();
+      });
+      window.addEventListener('offline', () => {
+        if (cloudSignedIn) setKioskSyncStatus('目前離線，兌換紀錄將於連線後補傳');
+      });
+      setInterval(flushCloudQueue, 12000);
+      setInterval(syncRemoteSettingsFromCloud, 8000);
     }
+    window.addEventListener('DOMContentLoaded', initKioskCloud);
 
     const appState = {
       muted: false,
@@ -3556,6 +3626,10 @@
     }
 
     function generateTicketCode() {
+      if (cloud.enabled) {
+        const digits = crypto.getRandomValues(new Uint32Array(1))[0] % 100000000;
+        return `XMAS-${String(digits).padStart(8, '0')}`;
+      }
       const digits = String(Math.floor(1000 + Math.random() * 9000));
       return `XMAS-${digits}`;
     }
@@ -4788,6 +4862,7 @@
     }
 
     window.addEventListener('keydown', (event) => {
+      if (event.target instanceof HTMLInputElement || !document.getElementById('teacher-modal').hidden) return;
       const key = movementKey(event);
       if (key in keyDirections) {
         event.preventDefault();

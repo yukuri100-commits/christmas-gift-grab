@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>👩‍🏫 聖誕禮物夾夾樂｜教務處即時核銷後台</title>
   <script src="./cloud-config.js"></script>
+  <script src="./cloud-sync.js"></script>
   <style>
     :root {
       color-scheme: dark;
@@ -70,7 +71,7 @@
       color: var(--muted);
       font-size: 14px;
     }
-    #pin-input {
+    #pin-input, #teacher-email {
       width: 100%;
       padding: 13px 16px;
       border-radius: 14px;
@@ -81,7 +82,7 @@
       text-align: center;
       letter-spacing: 0.25em;
     }
-    #pin-input:focus {
+    #pin-input:focus, #teacher-email:focus {
       outline: none;
       border-color: var(--gold);
       box-shadow: 0 0 0 3px #ffe08a33;
@@ -428,13 +429,14 @@
   </style>
 </head>
 <body>
-  <!-- PIN Lock Screen -->
+  <!-- Teacher sign-in -->
   <main id="pin-gate">
     <form class="pin-card" id="pin-form">
       <h1>👩‍🏫 教務處核銷後台</h1>
-      <p>聖誕禮物夾夾樂 · 請輸入教師管理密碼</p>
-      <input id="pin-input" type="password" inputmode="numeric" autocomplete="off" placeholder="輸入密碼" required />
-      <button id="pin-submit" type="submit">解鎖進入後台</button>
+      <p>請使用教務處帳號登入</p>
+      <input id="teacher-email" type="email" autocomplete="username" aria-label="教務處帳號" placeholder="教務處帳號" hidden />
+      <input id="pin-input" type="password" autocomplete="current-password" aria-label="密碼" placeholder="輸入密碼" required />
+      <button id="pin-submit" type="submit">登入</button>
       <div id="pin-error" role="alert"></div>
     </form>
   </main>
@@ -450,11 +452,12 @@
         <button type="button" class="btn-pill" id="btn-sound-toggle" aria-pressed="true">🔔 新中獎提示音：開</button>
         <button type="button" class="btn-pill btn-gold" id="btn-export-csv">📥 匯出 CSV</button>
         <button type="button" class="btn-pill" id="btn-open-game">🎮 開啟大屏遊戲</button>
+        <button type="button" class="btn-pill" id="btn-sign-out" hidden>登出</button>
       </div>
     </header>
 
     <div id="setup-banner" hidden>
-      ⚠️ 尚未設定雲端資料庫網址，目前僅顯示<strong>本機瀏覽器</strong>的測試紀錄。若要讓「大屏幕」與「教務處電腦」跨主機即時同步，請在 <code>cloud-config.js</code> 填入您的 Firebase Realtime Database <code>databaseURL</code>（詳見 <code>README.md</code>）。
+      目前為單機測試模式，只顯示此瀏覽器的紀錄。
     </div>
 
     <section class="kpi-grid" aria-label="統計數據">
@@ -484,7 +487,7 @@
         </h2>
 
         <div class="toolbar">
-          <input id="search-input" type="search" placeholder="搜尋驗證碼（如 4829）或機台名稱…" />
+          <input id="search-input" type="search" placeholder="搜尋驗證碼或機台名稱…" />
           <div class="filter-pills" id="filter-pills">
             <button type="button" data-filter="all" class="active">全部</button>
             <button type="button" data-filter="pending">⏳ 待核銷</button>
@@ -539,12 +542,9 @@
   <script>
     'use strict';
 
-    const CLOUD_CFG = window.XMAS_CLOUD_CONFIG || {};
-    const DB_URL = String(CLOUD_CFG.databaseURL || '').trim().replace(/\/+$/, '');
-    const TEACHER_PIN = String(CLOUD_CFG.teacherPin || '1225');
+    const cloud = window.XmasCloud.forRole('teacher');
     const KIOSK_LOG_KEY = 'christmas-gift-grab-kiosk-log-v1';
     const KIOSK_CFG_KEY = 'christmas-gift-grab-kiosk-cfg-v1';
-    const AUTH_SESSION_KEY = 'xmas-teacher-auth-v1';
 
     let records = [];
     let knownIds = new Set();
@@ -552,6 +552,9 @@
     let currentFilter = 'all';
     let soundEnabled = true;
     let pollTimer = null;
+    let dashboardSession = 0;
+    let activeRecordRequest = null;
+    const pendingRedemptions = new Set();
     let remoteSettings = {
       roundSeconds: 50,
       boardMode: 'per-round',
@@ -562,6 +565,8 @@
     const dashboard = document.getElementById('dashboard');
     const pinForm = document.getElementById('pin-form');
     const pinInput = document.getElementById('pin-input');
+    const teacherEmail = document.getElementById('teacher-email');
+    const pinSubmit = document.getElementById('pin-submit');
     const pinError = document.getElementById('pin-error');
     const syncBadge = document.getElementById('sync-badge');
     const setupBanner = document.getElementById('setup-banner');
@@ -597,7 +602,7 @@
       syncBadge.textContent = text;
     }
 
-    /* ================= DATA LAYER (FIREBASE REST + LOCAL FALLBACK) ================= */
+    /* ================= DATA LAYER (FIREBASE + LOCAL FALLBACK) ================= */
     function loadLocalRecords() {
       try {
         const saved = JSON.parse(localStorage.getItem(KIOSK_LOG_KEY));
@@ -623,7 +628,7 @@
     }
 
     async function fetchRecords() {
-      if (!DB_URL) {
+      if (!cloud.enabled) {
         setupBanner.hidden = false;
         setSyncStatus('local', '🟡 單機模式（讀取本機紀錄）');
         applyRecords(loadLocalRecords());
@@ -631,10 +636,13 @@
       }
 
       setupBanner.hidden = true;
+      if (activeRecordRequest) return;
+      const request = {};
+      activeRecordRequest = request;
+      const session = dashboardSession;
       try {
-        const res = await fetch(`${DB_URL}/redemptions.json`, { cache: 'no-store' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
+        const data = await cloud.read('redemptions');
+        if (session !== dashboardSession) return;
         const list = [];
         if (data && typeof data === 'object') {
           for (const [id, val] of Object.entries(data)) {
@@ -656,12 +664,14 @@
         setSyncStatus('online', '🟢 雲端即時同步中');
         applyRecords(list);
       } catch (err) {
-        setSyncStatus('error', '🔴 雲端連線異常（自動重試中）');
+        if (session === dashboardSession) setSyncStatus('error', '🔴 雲端連線異常（自動重試中）');
+      } finally {
+        if (activeRecordRequest === request) activeRecordRequest = null;
       }
     }
 
     async function fetchRemoteSettings() {
-      if (!DB_URL) {
+      if (!cloud.enabled) {
         try {
           const localCfg = JSON.parse(localStorage.getItem(KIOSK_CFG_KEY));
           if (localCfg) Object.assign(remoteSettings, localCfg);
@@ -670,9 +680,7 @@
         return;
       }
       try {
-        const res = await fetch(`${DB_URL}/settings.json`, { cache: 'no-store' });
-        if (!res.ok) return;
-        const data = await res.json();
+        const data = await cloud.read('settings');
         if (data && typeof data === 'object') {
           if ([30, 50, 60, 90].includes(Number(data.roundSeconds))) remoteSettings.roundSeconds = Number(data.roundSeconds);
           if (data.boardMode === 'per-round' || data.boardMode === 'shared') remoteSettings.boardMode = data.boardMode;
@@ -684,7 +692,7 @@
 
     async function pushRemoteSettings() {
       syncRemoteSettingsUI();
-      if (!DB_URL) {
+      if (!cloud.enabled) {
         try {
           const prev = JSON.parse(localStorage.getItem(KIOSK_CFG_KEY)) || {};
           localStorage.setItem(KIOSK_CFG_KEY, JSON.stringify({ ...prev, ...remoteSettings }));
@@ -694,12 +702,7 @@
       }
       remoteStatus.textContent = '⏳ 正在同步到大屏幕…';
       try {
-        const res = await fetch(`${DB_URL}/settings.json`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...remoteSettings, updatedAt: Date.now() })
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        await cloud.write('settings', { ...remoteSettings, updatedAt: Date.now() });
         remoteStatus.textContent = '✅ 已同步！大屏幕將於下一局自動套用';
       } catch {
         remoteStatus.textContent = '❌ 同步失敗，請檢查 Firebase 權限設定';
@@ -712,7 +715,7 @@
         ? new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
         : '';
 
-      if (!DB_URL) {
+      if (!cloud.enabled) {
         record.redeemed = nextState;
         record.redeemedAt = redeemedAt;
         saveLocalRecords(records);
@@ -720,24 +723,28 @@
         return;
       }
 
+      if (pendingRedemptions.has(record.id)) return;
+      pendingRedemptions.add(record.id);
+      renderRecords();
       try {
-        const res = await fetch(`${DB_URL}/redemptions/${encodeURIComponent(record.id)}.json`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ redeemed: nextState, redeemedAt })
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        record.redeemed = nextState;
-        record.redeemedAt = redeemedAt;
-        renderRecords();
+        const changed = await cloud.changeRedemption(record.id, record.redeemed, redeemedAt);
+        if (!changed) alert('這筆紀錄已由其他電腦更新，請查看最新狀態。');
+        else {
+          const current = records.find((item) => item.id === record.id);
+          if (current) Object.assign(current, { redeemed: nextState, redeemedAt });
+        }
+        fetchRecords();
       } catch {
         alert('更新核銷狀態失敗，請檢查網路連線或 Firebase 資料庫規則。');
+      } finally {
+        pendingRedemptions.delete(record.id);
+        renderRecords();
       }
     }
 
     async function clearAllRecords() {
       if (!confirm('確定要清除所有中獎紀錄嗎？建議先按「📥 匯出 CSV」備份！')) return;
-      if (!DB_URL) {
+      if (!cloud.enabled) {
         saveLocalRecords([]);
         records = [];
         knownIds.clear();
@@ -745,8 +752,7 @@
         return;
       }
       try {
-        const res = await fetch(`${DB_URL}/redemptions.json`, { method: 'DELETE' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        await cloud.write('redemptions', null);
         records = [];
         knownIds.clear();
         renderRecords();
@@ -824,8 +830,15 @@
 
         const sub = document.createElement('div');
         sub.className = 'record-sub';
-        sub.innerHTML = `<span>🕒 ${r.time || '-'}</span><span>📺 ${r.station}</span>`
-          + (r.redeemed ? `<span style="color:#86efac;font-weight:800;">✅ 已核銷 ${r.redeemedAt || ''}</span>` : '<span style="color:#fda4af;font-weight:800;">⏳ 等待兌換</span>');
+        const time = document.createElement('span');
+        time.textContent = `🕒 ${r.time || '-'}`;
+        const station = document.createElement('span');
+        station.textContent = `📺 ${r.station}`;
+        const status = document.createElement('span');
+        status.style.color = r.redeemed ? '#86efac' : '#fda4af';
+        status.style.fontWeight = '800';
+        status.textContent = r.redeemed ? `✅ 已核銷 ${r.redeemedAt || ''}` : '⏳ 等待兌換';
+        sub.append(time, station, status);
 
         info.append(main, sub);
 
@@ -835,6 +848,7 @@
         btn.type = 'button';
         btn.className = r.redeemed ? 'btn-undo' : 'btn-redeem';
         btn.textContent = r.redeemed ? '↩ 取消核銷' : '✅ 核銷領取';
+        btn.disabled = pendingRedemptions.has(r.id);
         btn.addEventListener('click', () => toggleRedeem(r));
         actions.append(btn);
 
@@ -866,7 +880,11 @@
         r.redeemedAt || ''
       ]);
       const csv = '\uFEFF' + [headers, ...rows]
-        .map((cols) => cols.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
+        .map((cols) => cols.map((cell) => {
+          const value = String(cell);
+          const safe = /^[\s\uFEFF]*[=+@-]/.test(value) ? `'${value}` : value;
+          return `"${safe.replace(/"/g, '""')}"`;
+        }).join(','))
         .join('\r\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -879,6 +897,7 @@
 
     /* ================= EVENTS & BOOT ================= */
     function enterDashboard() {
+      dashboardSession++;
       pinGate.hidden = true;
       dashboard.hidden = false;
       fetchRecords();
@@ -887,15 +906,20 @@
       pollTimer = setInterval(fetchRecords, 2500);
     }
 
-    pinForm.addEventListener('submit', (e) => {
+    pinForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (pinInput.value.trim() === TEACHER_PIN) {
-        try { sessionStorage.setItem(AUTH_SESSION_KEY, '1'); } catch {}
-        pinError.textContent = '';
+      if (!cloud.enabled) return;
+      pinSubmit.disabled = true;
+      const password = pinInput.value;
+      pinInput.value = '';
+      pinError.textContent = '';
+      try {
+        await cloud.signIn(teacherEmail.value.trim(), password);
         enterDashboard();
-      } else {
-        pinError.textContent = '密碼錯誤，請重新輸入';
-        pinInput.select();
+      } catch {
+        pinError.textContent = '登入失敗，請確認教務處帳號、密碼與網路。';
+      } finally {
+        pinSubmit.disabled = false;
       }
     });
 
@@ -946,12 +970,37 @@
       pushRemoteSettings();
     });
 
-    // Auto-unlock if already verified in this tab session
-    try {
-      if (sessionStorage.getItem(AUTH_SESSION_KEY) === '1') enterDashboard();
-      else pinInput.focus();
-    } catch {
-      pinInput.focus();
+    if (cloud.enabled) {
+      teacherEmail.hidden = false;
+      teacherEmail.required = true;
+      const signOut = document.getElementById('btn-sign-out');
+      signOut.hidden = false;
+      signOut.addEventListener('click', async () => {
+        try {
+          await cloud.signOut();
+          dashboardSession++;
+          clearInterval(pollTimer);
+          activeRecordRequest = null;
+          records = [];
+          knownIds.clear();
+          initialLoadDone = false;
+          dashboard.hidden = true;
+          renderRecords();
+          pinGate.hidden = false;
+          teacherEmail.focus();
+        } catch {
+          setSyncStatus('error', '登出失敗，請重試');
+        }
+      });
+      pinSubmit.disabled = true;
+      cloud.restore().then((signedIn) => {
+        if (signedIn) enterDashboard();
+        else teacherEmail.focus();
+      }).catch(() => {
+        pinError.textContent = '暫時無法連線，請重試登入。';
+      }).finally(() => { pinSubmit.disabled = false; });
+    } else {
+      enterDashboard();
     }
   </script>
 </body>
