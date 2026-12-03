@@ -63,6 +63,10 @@
         const { dataSdk, db } = await data();
         return (await dataSdk.get(dataSdk.ref(db, path))).val();
       },
+      async watch(path, onData, onError) {
+        const { dataSdk, db } = await data();
+        return dataSdk.onValue(dataSdk.ref(db, path), (snapshot) => onData(snapshot.val()), onError);
+      },
       async write(path, value) {
         const { dataSdk, db } = await data();
         await dataSdk.set(dataSdk.ref(db, path), value);
@@ -71,23 +75,33 @@
         const { auth, dataSdk, db } = await data();
         const record = dataSdk.ref(db, `redemptions/${ticketId}`);
         const value = { ...ticket, stationUid: auth.currentUser.uid };
-        const result = await dataSdk.runTransaction(record, (current) => current === null ? value : undefined, { applyLocally: false });
-        if (!result.committed) {
-          const saved = result.snapshot.val();
-          const fields = ['stationUid', 'station', 'code', 'time', 'timestamp', 'lines', 'prizes'];
-          if (!saved || fields.some((field) => saved[field] !== value[field])) {
-            throw new Error('兌換紀錄識別碼衝突');
-          }
+        const identity = ['stationUid', 'station', 'code', 'time', 'timestamp'];
+        const sameTicket = (saved) => saved && identity.every((field) => saved[field] === value[field]);
+        const containsUpdate = (saved) => sameTicket(saved) && saved.lines >= value.lines && saved.prizes >= value.prizes
+          && (value.finalized === false || saved.finalized !== false);
+        const result = await dataSdk.runTransaction(record, (current) => {
+          if (current === null) return value;
+          if (!sameTicket(current) || current.finalized !== false || containsUpdate(current)) return;
+          return {
+            ...current,
+            lines: Math.max(current.lines, value.lines),
+            prizes: Math.max(current.prizes, value.prizes),
+            finalized: value.finalized !== false
+          };
+        }, { applyLocally: false });
+        if (!result.committed && !containsUpdate(result.snapshot.val())) {
+          throw new Error('兌換紀錄識別碼衝突');
         }
       },
       async changeRedemption(id, wasRedeemed, redeemedAt) {
         const { dataSdk, db } = await data();
         const record = dataSdk.ref(db, `redemptions/${id}`);
         const currentRecord = await dataSdk.get(record);
-        if (!currentRecord.exists() || Boolean(currentRecord.val().redeemed) !== wasRedeemed) return false;
+        if (!currentRecord.exists() || currentRecord.val().finalized === false
+          || Boolean(currentRecord.val().redeemed) !== wasRedeemed) return false;
         const result = await dataSdk.runTransaction(record, (current) => {
           if (current === null) return null;
-          if (Boolean(current.redeemed) !== wasRedeemed) return;
+          if (current.finalized === false || Boolean(current.redeemed) !== wasRedeemed) return;
           return { ...current, redeemed: !wasRedeemed, redeemedAt };
         }, { applyLocally: false });
         return result.committed && result.snapshot.exists();

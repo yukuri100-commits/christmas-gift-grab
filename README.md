@@ -25,7 +25,7 @@
 1. 在 Firebase Console 的 **Authentication → Sign-in method** 啟用 **Email/Password**。於 **Users** 建立大螢幕和教務處兩個帳號，並複製各自的 UID。請在 Firebase 管理密碼。
 2. 在 **Realtime Database → Rules** 發布本專案的 `database.rules.json`。在 **Data** 建立角色資料，將 `roles/<大螢幕的 UID>` 設為字串 `kiosk`，將 `roles/<教務處的 UID>` 設為字串 `teacher`。
 3. 在大螢幕開啟 `index-bigscreen.html`，長按遊戲標題，在教師設定中用大螢幕帳號登入。若有多台大螢幕，可以在網址加上 `?station=機台名稱` 供教務處辨識。
-4. 在教務處開啟 `teacher.html`，用教務處帳號登入。完成一局測試並產生兌換碼，確認後台收到同一筆紀錄，再測試核銷。每次關閉登入分頁後，重新開啟時請確認登入狀態。
+4. 在教務處開啟 `teacher.html`，用教務處帳號登入。完成一局測試並產生兌換碼，確認 Bingo 成立時後台立刻增加一筆中獎，並在同一回合追加連線時更新扭蛋次數。回合結束後再測試核銷。每次關閉登入分頁後，重新開啟時請確認登入狀態。
 
 ---
 

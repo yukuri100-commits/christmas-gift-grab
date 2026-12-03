@@ -7,7 +7,7 @@
   <!-- Offline Local Three.js r128 & Cloud Config -->
   <script src="./vendor/three.min.js"></script>
   <script src="./cloud-config.js"></script>
-  <script src="./cloud-sync.js"></script>
+  <script src="./cloud-sync.js?v=bingo-live"></script>
 
   <style>
     :root {
@@ -1108,7 +1108,8 @@
         border-right: none;
         border-bottom: 2px solid #c99d5788;
       }
-      .rail-brand, #collection-panel, .section-head { display: none; }
+      .rail-brand { padding-bottom: 2px; border: 0; }
+      #collection-panel, .section-head { display: none; }
       .mobile-top-row {
         display: grid;
         grid-template-columns: 128px minmax(0, 1fr);
@@ -1392,8 +1393,10 @@
     const STATION_NAME = (new URLSearchParams(window.location.search).get('station')?.trim()
       || String(CLOUD_CFG.defaultStation || '主舞台大屏')).slice(0, 80);
     const CLOUD_QUEUE_KEY = 'christmas-gift-grab-cloud-queue-v1';
+    const ROUND_TICKET_KEY = 'christmas-gift-grab-open-ticket-v1';
     let cloudSignedIn = false;
     let flushingCloudQueue = false;
+    let roundTicket = null;
 
     function loadCloudQueue() {
       try {
@@ -1413,14 +1416,18 @@
       flushingCloudQueue = true;
       try {
         let remaining = false;
-        for (const item of loadCloudQueue()) {
-          if (!cloudSignedIn) break;
+        const failed = new Set();
+        while (cloudSignedIn && navigator.onLine) {
+          const item = loadCloudQueue().find((entry) => !failed.has(entry.ticketId));
+          if (!item) break;
           const { ticketId, ...ticket } = item;
           try {
             await cloud.submitTicket(ticketId, ticket);
             saveCloudQueue(loadCloudQueue().filter((queued) => queued.ticketId !== ticketId
-              || queued.timestamp !== ticket.timestamp));
+              || queued.timestamp !== ticket.timestamp || queued.lines !== ticket.lines
+              || queued.prizes !== ticket.prizes || queued.finalized !== ticket.finalized));
           } catch {
+            failed.add(ticketId);
             remaining = true;
           }
         }
@@ -1461,24 +1468,47 @@
       } catch {}
     }
 
-    function appendRedemptionLog(entry) {
-      const fullEntry = {
-        ...entry,
-        timestamp: Date.now(),
-        station: STATION_NAME,
-        redeemed: false,
-        redeemedAt: ''
-      };
+    function appendRedemptionLog(ticket) {
       const log = loadRedemptionLog();
-      log.unshift(fullEntry);
-      try { localStorage.setItem(KIOSK_LOG_KEY, JSON.stringify(log.slice(0, 50))); } catch {}
+      const prior = log.filter((item) => item.code !== ticket.code || item.timestamp !== ticket.timestamp);
+      try { localStorage.setItem(KIOSK_LOG_KEY, JSON.stringify([ticket, ...prior].slice(0, 50))); } catch {}
+    }
 
-      if (cloud.enabled) {
-        const queue = loadCloudQueue();
-        queue.push({ ...fullEntry, ticketId: fullEntry.code });
-        saveCloudQueue(queue);
-        flushCloudQueue();
+    function enqueueCloudTicket(ticket) {
+      if (!cloud.enabled) return;
+      const queue = loadCloudQueue().filter((item) => item.ticketId !== ticket.code
+        || item.timestamp !== ticket.timestamp);
+      queue.push({ ...ticket, ticketId: ticket.code });
+      saveCloudQueue(queue);
+      flushCloudQueue();
+    }
+
+    function syncWinningRound(finalized) {
+      if (!roundTicket) {
+        const now = new Date();
+        roundTicket = {
+          code: generateTicketCode(),
+          time: now.toLocaleString('zh-TW', {
+            month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
+          }),
+          timestamp: now.getTime(),
+          station: STATION_NAME,
+          redeemed: false,
+          redeemedAt: ''
+        };
       }
+      Object.assign(roundTicket, {
+        lines: appState.bingoLinesThisRound,
+        prizes: appState.prizeSets,
+        finalized
+      });
+      if (finalized) appendRedemptionLog(roundTicket);
+      try {
+        if (finalized) sessionStorage.removeItem(ROUND_TICKET_KEY);
+        else sessionStorage.setItem(ROUND_TICKET_KEY, JSON.stringify(roundTicket));
+      } catch {}
+      enqueueCloudTicket(roundTicket);
+      return roundTicket;
     }
 
     function setKioskSyncStatus(text) {
@@ -1496,6 +1526,18 @@
         saveCloudQueue(queue.map((ticket) => ticket.ticketId
           ? ticket : { ...ticket, ticketId: ticket.code }));
       }
+      try {
+        const interrupted = JSON.parse(sessionStorage.getItem(ROUND_TICKET_KEY));
+        if (interrupted?.finalized === false) {
+          const finalTicket = { ...interrupted, finalized: true };
+          appendRedemptionLog(finalTicket);
+          enqueueCloudTicket(finalTicket);
+          sessionStorage.removeItem(ROUND_TICKET_KEY);
+        }
+      } catch {}
+      window.addEventListener('pagehide', (event) => {
+        if (!event.persisted && roundTicket?.finalized === false) syncWinningRound(true);
+      });
       function showSession(signedIn) {
         cloudSignedIn = signedIn;
         form.hidden = signedIn;
@@ -3580,6 +3622,7 @@
       appState.cardsEarnedThisRound = 0;
       appState.prizeSets = 0;
       appState.bingoLinesThisRound = 0;
+      roundTicket = null;
       deliveredCount.textContent = '0';
       const roundSec = kioskConfig.roundSeconds;
       appState.timer = roundSec;
@@ -3695,6 +3738,7 @@
       if (newLines.length) {
         appState.prizeSets += newLines.length;
         appState.bingoLinesThisRound += newLines.length;
+        if (cloud.enabled) syncWinningRound(false);
         showPrizeCelebration(newLines.map((lineIndex) => BINGO_LINES[lineIndex].name));
       }
 
@@ -4686,18 +4730,9 @@
       redemptionTicket.hidden = appState.prizeSets === 0;
       if (appState.prizeSets > 0) {
         summaryPrizeCallout.textContent = `🎉 BINGO！本局圖鑑連成 ${appState.bingoLinesThisRound} 條線，請至教務處扭扭蛋 ${appState.prizeSets} 次！`;
-        const code = generateTicketCode();
-        const nowStr = new Date().toLocaleString('zh-TW', {
-          month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
-        });
+        const { code, time } = syncWinningRound(true);
         ticketCodeEl.textContent = code;
-        ticketMetaEl.textContent = `時間 ${nowStr} · 連線 ${appState.bingoLinesThisRound} 條 · 可扭蛋 ${appState.prizeSets} 次（可拍照存證）`;
-        appendRedemptionLog({
-          code,
-          time: nowStr,
-          lines: appState.bingoLinesThisRound,
-          prizes: appState.prizeSets
-        });
+        ticketMetaEl.textContent = `時間 ${time} · 連線 ${appState.bingoLinesThisRound} 條 · 可扭蛋 ${appState.prizeSets} 次（可拍照存證）`;
       }
 
       summaryList.replaceChildren();

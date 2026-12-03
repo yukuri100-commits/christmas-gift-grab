@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>👩‍🏫 聖誕禮物夾夾樂｜教務處即時核銷後台</title>
   <script src="./cloud-config.js"></script>
-  <script src="./cloud-sync.js"></script>
+  <script src="./cloud-sync.js?v=bingo-live"></script>
   <style>
     :root {
       color-scheme: dark;
@@ -551,9 +551,8 @@
     let initialLoadDone = false;
     let currentFilter = 'all';
     let soundEnabled = true;
-    let pollTimer = null;
     let dashboardSession = 0;
-    let activeRecordRequest = null;
+    let stopWatchingRecords;
     const pendingRedemptions = new Set();
     let remoteSettings = {
       roundSeconds: 50,
@@ -615,6 +614,7 @@
           lines: Number(item.lines) || 1,
           prizes: Number(item.prizes) || 1,
           station: item.station || '本機大屏',
+          finalized: item.finalized !== false,
           redeemed: Boolean(item.redeemed),
           redeemedAt: item.redeemedAt || ''
         }));
@@ -627,7 +627,10 @@
       try { localStorage.setItem(KIOSK_LOG_KEY, JSON.stringify(list)); } catch {}
     }
 
-    async function fetchRecords() {
+    async function startRecordsSync() {
+      const session = ++dashboardSession;
+      stopWatchingRecords?.();
+      stopWatchingRecords = undefined;
       if (!cloud.enabled) {
         setupBanner.hidden = false;
         setSyncStatus('local', '🟡 單機模式（讀取本機紀錄）');
@@ -636,37 +639,42 @@
       }
 
       setupBanner.hidden = true;
-      if (activeRecordRequest) return;
-      const request = {};
-      activeRecordRequest = request;
-      const session = dashboardSession;
+      const showError = () => {
+        if (session === dashboardSession) setSyncStatus('error', '🔴 雲端連線異常');
+      };
       try {
-        const data = await cloud.read('redemptions');
-        if (session !== dashboardSession) return;
-        const list = [];
-        if (data && typeof data === 'object') {
-          for (const [id, val] of Object.entries(data)) {
-            if (!val || typeof val !== 'object') continue;
-            list.push({
+        const unsubscribe = await cloud.watch('redemptions', (data) => {
+          if (session !== dashboardSession) return;
+          const list = Object.entries(data || {}).filter(([, item]) => item && typeof item === 'object')
+            .map(([id, item]) => ({
               id,
-              code: val.code || 'XMAS-0000',
-              time: val.time || '',
-              timestamp: Number(val.timestamp) || 0,
-              lines: Number(val.lines) || 1,
-              prizes: Number(val.prizes) || 1,
-              station: val.station || '大屏',
-              redeemed: Boolean(val.redeemed),
-              redeemedAt: val.redeemedAt || ''
-            });
-          }
+              code: item.code || 'XMAS-0000',
+              time: item.time || '',
+              timestamp: Number(item.timestamp) || 0,
+              lines: Number(item.lines) || 1,
+              prizes: Number(item.prizes) || 1,
+              station: item.station || '大屏',
+              finalized: item.finalized !== false,
+              redeemed: Boolean(item.redeemed),
+              redeemedAt: item.redeemedAt || ''
+            }));
+          list.sort((a, b) => b.timestamp - a.timestamp);
+          applyRecords(list);
+        }, showError);
+        if (session !== dashboardSession) {
+          unsubscribe();
+          return;
         }
-        list.sort((a, b) => b.timestamp - a.timestamp);
-        setSyncStatus('online', '🟢 雲端即時同步中');
-        applyRecords(list);
-      } catch (err) {
-        if (session === dashboardSession) setSyncStatus('error', '🔴 雲端連線異常（自動重試中）');
-      } finally {
-        if (activeRecordRequest === request) activeRecordRequest = null;
+        stopWatchingRecords = unsubscribe;
+        const stopWatchingConnection = await cloud.watch('.info/connected', (connected) => {
+          if (session === dashboardSession) {
+            setSyncStatus(connected ? 'online' : 'error', connected ? '🟢 雲端即時同步中' : '🟡 正在連線或重新連線…');
+          }
+        }, showError);
+        if (session !== dashboardSession) stopWatchingConnection();
+        else stopWatchingRecords = () => { unsubscribe(); stopWatchingConnection(); };
+      } catch {
+        showError();
       }
     }
 
@@ -710,6 +718,7 @@
     }
 
     async function toggleRedeem(record) {
+      if (record.finalized === false) return;
       const nextState = !record.redeemed;
       const redeemedAt = nextState
         ? new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
@@ -733,7 +742,6 @@
           const current = records.find((item) => item.id === record.id);
           if (current) Object.assign(current, { redeemed: nextState, redeemedAt });
         }
-        fetchRecords();
       } catch {
         alert('更新核銷狀態失敗，請檢查網路連線或 Firebase 資料庫規則。');
       } finally {
@@ -783,7 +791,7 @@
     function renderRecords() {
       const total = records.length;
       const done = records.filter((r) => r.redeemed).length;
-      const pending = total - done;
+      const pending = records.filter((r) => r.finalized && !r.redeemed).length;
       const totalPrizes = records.reduce((sum, r) => sum + (r.prizes || 1), 0);
 
       document.getElementById('kpi-total').textContent = total;
@@ -793,7 +801,7 @@
 
       const q = searchInput.value.trim().toLowerCase();
       const filtered = records.filter((r) => {
-        if (currentFilter === 'pending' && r.redeemed) return false;
+        if (currentFilter === 'pending' && (!r.finalized || r.redeemed)) return false;
         if (currentFilter === 'redeemed' && !r.redeemed) return false;
         if (q) {
           const hay = `${r.code} ${r.station} ${r.time}`.toLowerCase();
@@ -837,7 +845,8 @@
         const status = document.createElement('span');
         status.style.color = r.redeemed ? '#86efac' : '#fda4af';
         status.style.fontWeight = '800';
-        status.textContent = r.redeemed ? `✅ 已核銷 ${r.redeemedAt || ''}` : '⏳ 等待兌換';
+        status.textContent = r.redeemed ? `✅ 已核銷 ${r.redeemedAt || ''}`
+          : r.finalized ? '⏳ 等待兌換' : '⏳ 遊戲進行中，回合結束後可核銷';
         sub.append(time, station, status);
 
         info.append(main, sub);
@@ -848,7 +857,7 @@
         btn.type = 'button';
         btn.className = r.redeemed ? 'btn-undo' : 'btn-redeem';
         btn.textContent = r.redeemed ? '↩ 取消核銷' : '✅ 核銷領取';
-        btn.disabled = pendingRedemptions.has(r.id);
+        btn.disabled = !r.finalized || pendingRedemptions.has(r.id);
         btn.addEventListener('click', () => toggleRedeem(r));
         actions.append(btn);
 
@@ -876,7 +885,7 @@
         r.station,
         r.lines,
         r.prizes,
-        r.redeemed ? '已核銷' : '待核銷',
+        r.redeemed ? '已核銷' : r.finalized ? '待核銷' : '遊戲進行中',
         r.redeemedAt || ''
       ]);
       const csv = '\uFEFF' + [headers, ...rows]
@@ -897,13 +906,10 @@
 
     /* ================= EVENTS & BOOT ================= */
     function enterDashboard() {
-      dashboardSession++;
       pinGate.hidden = true;
       dashboard.hidden = false;
-      fetchRecords();
+      startRecordsSync();
       fetchRemoteSettings();
-      clearInterval(pollTimer);
-      pollTimer = setInterval(fetchRecords, 2500);
     }
 
     pinForm.addEventListener('submit', async (e) => {
@@ -935,7 +941,7 @@
     });
 
     document.getElementById('btn-refresh').addEventListener('click', () => {
-      fetchRecords();
+      startRecordsSync();
       fetchRemoteSettings();
     });
     document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
@@ -979,8 +985,8 @@
         try {
           await cloud.signOut();
           dashboardSession++;
-          clearInterval(pollTimer);
-          activeRecordRequest = null;
+          stopWatchingRecords?.();
+          stopWatchingRecords = undefined;
           records = [];
           knownIds.clear();
           initialLoadDone = false;
