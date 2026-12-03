@@ -1153,11 +1153,10 @@
   <main id="game">
     <aside id="word-rail" aria-labelledby="rail-title">
       <div class="rail-brand">
-        <span class="rail-brand-title" id="teacher-trigger" title="老師設定：長按 2.5 秒開啟">🎄 聖誕禮物夾夾樂</span>
+        <span class="rail-brand-title" id="teacher-trigger">🎄 聖誕禮物夾夾樂</span>
         <span id="prize-badge" hidden>🎁 可扭蛋 × 1</span>
       </div>
 
-      <small id="kiosk-sync-status" role="status" hidden></small>
       <div class="mobile-top-row">
         <div class="game-hud">
           <div class="round-stat" id="timer-stat">
@@ -1483,7 +1482,6 @@
     }
 
     function setKioskSyncStatus(text) {
-      document.getElementById('kiosk-sync-status').textContent = text;
       document.getElementById('kiosk-cloud-message').textContent = text;
     }
 
@@ -1493,7 +1491,6 @@
       const logout = document.getElementById('kiosk-cloud-logout');
       const submit = form.querySelector('button[type="submit"]');
       document.getElementById('kiosk-cloud-access').hidden = false;
-      document.getElementById('kiosk-sync-status').hidden = false;
       const queue = loadCloudQueue();
       if (queue.some((ticket) => !ticket.ticketId)) {
         saveCloudQueue(queue.map((ticket) => ticket.ticketId
@@ -1503,7 +1500,7 @@
         cloudSignedIn = signedIn;
         form.hidden = signedIn;
         logout.hidden = !signedIn;
-        setKioskSyncStatus(signedIn ? '已登入，正在同步…' : '雲端同步待登入（長按遊戲標題）');
+        setKioskSyncStatus(signedIn ? '已登入，正在同步…' : '雲端同步待登入');
         if (!signedIn) return;
         flushCloudQueue();
         syncRemoteSettingsFromCloud();
