@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>👩‍🏫 聖誕禮物夾夾樂｜教務處即時核銷後台</title>
+  <script src="./cloud-config.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-deep: #0e1e17;
+      --bg-card: #163025;
+      --bg-soft: #1d3d2f;
+      --gold: #ffe08a;
+      --gold-dim: #c99d57;
+      --red: #c42842;
+      --green: #4ade80;
+      --text: #fff6e4;
+      --muted: #b8cfc1;
+      font-family: 'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 15% 10%, #24523d66, transparent 45%),
+        linear-gradient(160deg, #10241b 0%, #0a1611 100%);
+      color: var(--text);
+    }
+
+    button, input {
+      font: inherit;
+      color: inherit;
+    }
+    button {
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.15s ease, background 0.15s ease;
+    }
+    button:hover:not(:disabled) { filter: brightness(1.08); }
+    button:active:not(:disabled) { transform: translateY(1px); }
+
+    /* PIN Lock Screen */
+    #pin-gate {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+    .pin-card {
+      width: min(94vw, 400px);
+      background: linear-gradient(180deg, #1a382b, #11251c);
+      border: 2px solid #e6be7288;
+      border-radius: 24px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 22px 60px #00000099;
+      display: grid;
+      gap: 14px;
+    }
+    .pin-card h1 {
+      margin: 0;
+      font-size: 24px;
+      color: var(--gold);
+    }
+    .pin-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    #pin-input {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 2px solid #e6be7266;
+      background: #0c1b14;
+      font-size: 22px;
+      font-weight: 900;
+      text-align: center;
+      letter-spacing: 0.25em;
+    }
+    #pin-input:focus {
+      outline: none;
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px #ffe08a33;
+    }
+    #pin-submit {
+      padding: 13px;
+      border-radius: 14px;
+      border: 2px solid #fff0b8;
+      background: linear-gradient(180deg, #ffe28a, #e8a538);
+      color: #2f1d04;
+      font-size: 17px;
+      font-weight: 900;
+    }
+    #pin-error {
+      color: #ff8f9c;
+      font-size: 13.5px;
+      font-weight: 800;
+      min-height: 18px;
+    }
+
+    /* Dashboard Layout */
+    #dashboard {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 18px clamp(14px, 3vw, 28px) 40px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #1b3b2d, #132920);
+      border: 1.5px solid #e6be7255;
+      box-shadow: 0 8px 24px #050f0a66;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .topbar h1 {
+      margin: 0;
+      font-size: clamp(19px, 2.2vw, 26px);
+      color: var(--gold);
+    }
+    #sync-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      border: 1px solid #ffffff26;
+      background: #0e2018;
+    }
+    #sync-badge.online { color: #86efac; border-color: #4ade8066; }
+    #sync-badge.local { color: #fde68a; border-color: #facc1566; }
+    #sync-badge.error { color: #fda4af; border-color: #fb718566; }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .btn-pill {
+      padding: 8px 14px;
+      border-radius: 11px;
+      border: 1px solid #e6be7266;
+      background: #1f4535;
+      font-size: 13.5px;
+      font-weight: 800;
+    }
+    .btn-gold {
+      background: linear-gradient(180deg, #ffe28a, #e5a73b);
+      color: #2e1d05;
+      border-color: #fff2be;
+    }
+    .btn-danger {
+      background: #8a2036;
+      border-color: #ff99a866;
+    }
+
+    /* Setup Banner when databaseURL is empty */
+    #setup-banner {
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1.5px dashed #ffd66e99;
+      background: #3b2d0d99;
+      color: #ffefc2;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    #setup-banner code {
+      background: #00000044;
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: #ffe28a;
+    }
+
+    /* KPI Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 720px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .kpi-card {
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: var(--bg-card);
+      border: 1px solid #e6be7244;
+      box-shadow: 0 6px 18px #06100b66;
+      display: grid;
+      gap: 4px;
+    }
+    .kpi-card span {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .kpi-card strong {
+      font-size: clamp(26px, 3vw, 36px);
+      font-weight: 900;
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-card.pending strong { color: #fda4af; }
+    .kpi-card.done strong { color: #86efac; }
+
+    /* Main 2-Column Content */
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .main-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .panel {
+      background: var(--bg-card);
+      border: 1.5px solid #e6be7244;
+      border-radius: 18px;
+      padding: 16px 18px;
+      box-shadow: 0 8px 24px #06100b66;
+      display: grid;
+      gap: 14px;
+    }
+    .panel h2 {
+      margin: 0;
+      font-size: 18px;
+      color: var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Filter & Search Bar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    #search-input {
+      flex: 1;
+      min-width: 190px;
+      padding: 9px 13px;
+      border-radius: 11px;
+      border: 1.5px solid #e6be7255;
+      background: #0d1d16;
+      font-size: 14.5px;
+    }
+    #search-input:focus {
+      outline: none;
+      border-color: var(--gold);
+    }
+    .filter-pills {
+      display: flex;
+      gap: 6px;
+    }
+    .filter-pills button {
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid #e6be7244;
+      background: #10231a;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+    .filter-pills button.active {
+      background: var(--gold);
+      color: #2f1e05;
+      border-color: #fff3c2;
+    }
+
+    /* Records List */
+    #records-list {
+      display: grid;
+      gap: 10px;
+    }
+    .empty-state {
+      padding: 36px 16px;
+      text-align: center;
+      color: var(--muted);
+      border: 1.5px dashed #e6be7233;
+      border-radius: 14px;
+      font-size: 15px;
+    }
+    .record-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: center;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: #10241b;
+      border: 1.5px solid #e6be7244;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+    .record-row.is-new {
+      animation: newFlash 0.7s ease-in-out 3;
+      border-color: #ffe27a;
+    }
+    @keyframes newFlash {
+      0%, 100% { box-shadow: 0 0 0 0 #ffca4b00; }
+      50% { box-shadow: 0 0 22px 3px #ffca4b88; }
+    }
+    .record-row.redeemed {
+      opacity: 0.72;
+      background: #0d1d16;
+      border-color: #4ade8044;
+    }
+    .code-tag {
+      font: 900 18px/1 monospace;
+      padding: 9px 12px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #fff1ba, #f5be49);
+      color: #362004;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+    }
+    .record-row.redeemed .code-tag {
+      background: #1f4634;
+      color: #86efac;
+      text-decoration: line-through;
+    }
+    .record-info {
+      min-width: 0;
+      display: grid;
+      gap: 3px;
+    }
+    .record-main {
+      font-weight: 900;
+      font-size: 15px;
+      color: #fff6e2;
+    }
+    .record-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .record-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .btn-redeem {
+      padding: 9px 15px;
+      border-radius: 11px;
+      border: 1.5px solid #a7f3d0;
+      background: linear-gradient(180deg, #34d399, #15803d);
+      color: #052e16;
+      font-weight: 900;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .btn-undo {
+      padding: 8px 12px;
+      border-radius: 11px;
+      border: 1px solid #ffffff33;
+      background: #1e3b2e;
+      color: #d6e6dc;
+      font-weight: 800;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 600px) {
+      .record-row {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .code-tag { justify-self: start; }
+    }
+
+    /* Remote Settings Panel */
+    .setting-block {
+      display: grid;
+      gap: 7px;
+    }
+    .setting-block label {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #ffe3a6;
+    }
+    .pill-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .pill-group button {
+      padding: 7px 12px;
+      border-radius: 10px;
+      border: 1.5px solid #e6be7244;
+      background: #0f221a;
+      font-size: 13px;
+      font-weight: 800;
+      color: #d0e2d6;
+    }
+    .pill-group button.selected {
+      background: linear-gradient(180deg, #ffe28c, #e6a83c);
+      color: #2f1e05;
+      border-color: #fff3c4;
+    }
+    #remote-status {
+      font-size: 12.5px;
+      color: #86efac;
+      min-height: 18px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <!-- PIN Lock Screen -->
+  <main id="pin-gate">
+    <form class="pin-card" id="pin-form">
+      <h1>👩‍🏫 教務處核銷後台</h1>
+      <p>聖誕禮物夾夾樂 · 請輸入教師管理密碼</p>
+      <input id="pin-input" type="password" inputmode="numeric" autocomplete="off" placeholder="輸入密碼" required />
+      <button id="pin-submit" type="submit">解鎖進入後台</button>
+      <div id="pin-error" role="alert"></div>
+    </form>
+  </main>
+
+  <!-- Authenticated Teacher Dashboard -->
+  <main id="dashboard" hidden>
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1>🎄 教務處扭蛋核銷後台</h1>
+        <span id="sync-badge" class="local">🟡 檢查連線中…</span>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="btn-pill" id="btn-sound-toggle" aria-pressed="true">🔔 新中獎提示音：開</button>
+        <button type="button" class="btn-pill btn-gold" id="btn-export-csv">📥 匯出 CSV</button>
+        <button type="button" class="btn-pill" id="btn-open-game">🎮 開啟大屏遊戲</button>
+      </div>
+    </header>
+
+    <div id="setup-banner" hidden>
+      ⚠️ 尚未設定雲端資料庫網址，目前僅顯示<strong>本機瀏覽器</strong>的測試紀錄。若要讓「大屏幕」與「教務處電腦」跨主機即時同步，請在 <code>cloud-config.js</code> 填入您的 Firebase Realtime Database <code>databaseURL</code>（詳見 <code>README.md</code>）。
+    </div>
+
+    <section class="kpi-grid" aria-label="統計數據">
+      <div class="kpi-card">
+        <span>總中獎筆數</span>
+        <strong id="kpi-total">0</strong>
+      </div>
+      <div class="kpi-card pending">
+        <span>⏳ 待核銷（未領取）</span>
+        <strong id="kpi-pending">0</strong>
+      </div>
+      <div class="kpi-card done">
+        <span>✅ 已核銷（已領取）</span>
+        <strong id="kpi-done">0</strong>
+      </div>
+      <div class="kpi-card">
+        <span>🎁 累計扭蛋總顆數</span>
+        <strong id="kpi-prizes">0</strong>
+      </div>
+    </section>
+
+    <div class="main-grid">
+      <section class="panel" aria-label="中獎核銷清單">
+        <h2>
+          <span>🎟️ 即時中獎驗證碼清單</span>
+          <button type="button" class="btn-pill" id="btn-refresh" style="font-size:12.5px;padding:6px 11px;">🔄 立即更新</button>
+        </h2>
+
+        <div class="toolbar">
+          <input id="search-input" type="search" placeholder="搜尋驗證碼（如 4829）或機台名稱…" />
+          <div class="filter-pills" id="filter-pills">
+            <button type="button" data-filter="all" class="active">全部</button>
+            <button type="button" data-filter="pending">⏳ 待核銷</button>
+            <button type="button" data-filter="redeemed">✅ 已核銷</button>
+          </div>
+        </div>
+
+        <div id="records-list"></div>
+      </section>
+
+      <aside class="panel" aria-label="遠端大屏幕設定">
+        <h2>📡 遠端大屏幕控制</h2>
+
+        <div class="setting-block">
+          <label>每局遊戲秒數</label>
+          <div class="pill-group" id="remote-duration">
+            <button type="button" data-val="30">30 秒</button>
+            <button type="button" data-val="50">50 秒</button>
+            <button type="button" data-val="60">60 秒</button>
+            <button type="button" data-val="90">90 秒</button>
+          </div>
+        </div>
+
+        <div class="setting-block">
+          <label>賓果圖鑑模式</label>
+          <div class="pill-group" id="remote-board-mode">
+            <button type="button" data-val="per-round">每局歸零（推薦）</button>
+            <button type="button" data-val="shared">全班累積</button>
+          </div>
+        </div>
+
+        <div class="setting-block">
+          <label>大屏幕顯示效能</label>
+          <div class="pill-group" id="remote-perf">
+            <button type="button" data-val="high">高畫質（電腦）</button>
+            <button type="button" data-val="eco">流暢省電（Android）</button>
+          </div>
+        </div>
+
+        <div id="remote-status"></div>
+
+        <hr style="border:none;border-top:1px solid #e6be7233;margin:4px 0;" />
+
+        <div class="setting-block">
+          <label>活動資料維護</label>
+          <button type="button" class="btn-pill btn-danger" id="btn-clear-all">🗑️ 清除所有中獎紀錄</button>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    'use strict';
+
+    const CLOUD_CFG = window.XMAS_CLOUD_CONFIG || {};
+    const DB_URL = String(CLOUD_CFG.databaseURL || '').trim().replace(/\/+$/, '');
+    const TEACHER_PIN = String(CLOUD_CFG.teacherPin || '1225');
+    const KIOSK_LOG_KEY = 'christmas-gift-grab-kiosk-log-v1';
+    const KIOSK_CFG_KEY = 'christmas-gift-grab-kiosk-cfg-v1';
+    const AUTH_SESSION_KEY = 'xmas-teacher-auth-v1';
+
+    let records = [];
+    let knownIds = new Set();
+    let initialLoadDone = false;
+    let currentFilter = 'all';
+    let soundEnabled = true;
+    let pollTimer = null;
+    let remoteSettings = {
+      roundSeconds: 50,
+      boardMode: 'per-round',
+      perfMode: 'high'
+    };
+
+    const pinGate = document.getElementById('pin-gate');
+    const dashboard = document.getElementById('dashboard');
+    const pinForm = document.getElementById('pin-form');
+    const pinInput = document.getElementById('pin-input');
+    const pinError = document.getElementById('pin-error');
+    const syncBadge = document.getElementById('sync-badge');
+    const setupBanner = document.getElementById('setup-banner');
+    const recordsList = document.getElementById('records-list');
+    const searchInput = document.getElementById('search-input');
+    const remoteStatus = document.getElementById('remote-status');
+
+    function playNewWinChime() {
+      if (!soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        [783.99, 1046.5, 1318.5].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.value = freq;
+          const t = ctx.currentTime + i * 0.09;
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.18, t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.3);
+        });
+      } catch {}
+    }
+
+    function setSyncStatus(mode, text) {
+      syncBadge.className = mode;
+      syncBadge.textContent = text;
+    }
+
+    /* ================= DATA LAYER (FIREBASE REST + LOCAL FALLBACK) ================= */
+    function loadLocalRecords() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(KIOSK_LOG_KEY));
+        if (!Array.isArray(saved)) return [];
+        return saved.map((item, idx) => ({
+          id: item.id || `local-${item.code}-${idx}`,
+          code: item.code || 'XMAS-0000',
+          time: item.time || '',
+          timestamp: item.timestamp || (Date.now() - idx * 1000),
+          lines: Number(item.lines) || 1,
+          prizes: Number(item.prizes) || 1,
+          station: item.station || '本機大屏',
+          redeemed: Boolean(item.redeemed),
+          redeemedAt: item.redeemedAt || ''
+        }));
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLocalRecords(list) {
+      try { localStorage.setItem(KIOSK_LOG_KEY, JSON.stringify(list)); } catch {}
+    }
+
+    async function fetchRecords() {
+      if (!DB_URL) {
+        setupBanner.hidden = false;
+        setSyncStatus('local', '🟡 單機模式（讀取本機紀錄）');
+        applyRecords(loadLocalRecords());
+        return;
+      }
+
+      setupBanner.hidden = true;
+      try {
+        const res = await fetch(`${DB_URL}/redemptions.json`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const list = [];
+        if (data && typeof data === 'object') {
+          for (const [id, val] of Object.entries(data)) {
+            if (!val || typeof val !== 'object') continue;
+            list.push({
+              id,
+              code: val.code || 'XMAS-0000',
+              time: val.time || '',
+              timestamp: Number(val.timestamp) || 0,
+              lines: Number(val.lines) || 1,
+              prizes: Number(val.prizes) || 1,
+              station: val.station || '大屏',
+              redeemed: Boolean(val.redeemed),
+              redeemedAt: val.redeemedAt || ''
+            });
+          }
+        }
+        list.sort((a, b) => b.timestamp - a.timestamp);
+        setSyncStatus('online', '🟢 雲端即時同步中');
+        applyRecords(list);
+      } catch (err) {
+        setSyncStatus('error', '🔴 雲端連線異常（自動重試中）');
+      }
+    }
+
+    async function fetchRemoteSettings() {
+      if (!DB_URL) {
+        try {
+          const localCfg = JSON.parse(localStorage.getItem(KIOSK_CFG_KEY));
+          if (localCfg) Object.assign(remoteSettings, localCfg);
+        } catch {}
+        syncRemoteSettingsUI();
+        return;
+      }
+      try {
+        const res = await fetch(`${DB_URL}/settings.json`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && typeof data === 'object') {
+          if ([30, 50, 60, 90].includes(Number(data.roundSeconds))) remoteSettings.roundSeconds = Number(data.roundSeconds);
+          if (data.boardMode === 'per-round' || data.boardMode === 'shared') remoteSettings.boardMode = data.boardMode;
+          if (data.perfMode === 'high' || data.perfMode === 'eco') remoteSettings.perfMode = data.perfMode;
+        }
+        syncRemoteSettingsUI();
+      } catch {}
+    }
+
+    async function pushRemoteSettings() {
+      syncRemoteSettingsUI();
+      if (!DB_URL) {
+        try {
+          const prev = JSON.parse(localStorage.getItem(KIOSK_CFG_KEY)) || {};
+          localStorage.setItem(KIOSK_CFG_KEY, JSON.stringify({ ...prev, ...remoteSettings }));
+        } catch {}
+        remoteStatus.textContent = '✅ 已儲存至本機設定';
+        return;
+      }
+      remoteStatus.textContent = '⏳ 正在同步到大屏幕…';
+      try {
+        const res = await fetch(`${DB_URL}/settings.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...remoteSettings, updatedAt: Date.now() })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        remoteStatus.textContent = '✅ 已同步！大屏幕將於下一局自動套用';
+      } catch {
+        remoteStatus.textContent = '❌ 同步失敗，請檢查 Firebase 權限設定';
+      }
+    }
+
+    async function toggleRedeem(record) {
+      const nextState = !record.redeemed;
+      const redeemedAt = nextState
+        ? new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
+        : '';
+
+      if (!DB_URL) {
+        record.redeemed = nextState;
+        record.redeemedAt = redeemedAt;
+        saveLocalRecords(records);
+        renderRecords();
+        return;
+      }
+
+      try {
+        const res = await fetch(`${DB_URL}/redemptions/${encodeURIComponent(record.id)}.json`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ redeemed: nextState, redeemedAt })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        record.redeemed = nextState;
+        record.redeemedAt = redeemedAt;
+        renderRecords();
+      } catch {
+        alert('更新核銷狀態失敗，請檢查網路連線或 Firebase 資料庫規則。');
+      }
+    }
+
+    async function clearAllRecords() {
+      if (!confirm('確定要清除所有中獎紀錄嗎？建議先按「📥 匯出 CSV」備份！')) return;
+      if (!DB_URL) {
+        saveLocalRecords([]);
+        records = [];
+        knownIds.clear();
+        renderRecords();
+        return;
+      }
+      try {
+        const res = await fetch(`${DB_URL}/redemptions.json`, { method: 'DELETE' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        records = [];
+        knownIds.clear();
+        renderRecords();
+      } catch {
+        alert('清除失敗，請檢查網路或 Firebase 資料庫規則。');
+      }
+    }
+
+    /* ================= RENDERING ================= */
+    const newlyArrivedIds = new Set();
+
+    function applyRecords(nextList) {
+      newlyArrivedIds.clear();
+      let hasBrandNew = false;
+      for (const item of nextList) {
+        if (initialLoadDone && !knownIds.has(item.id)) {
+          newlyArrivedIds.add(item.id);
+          hasBrandNew = true;
+        }
+        knownIds.add(item.id);
+      }
+      initialLoadDone = true;
+      records = nextList;
+      if (hasBrandNew) playNewWinChime();
+      renderRecords();
+    }
+
+    function renderRecords() {
+      const total = records.length;
+      const done = records.filter((r) => r.redeemed).length;
+      const pending = total - done;
+      const totalPrizes = records.reduce((sum, r) => sum + (r.prizes || 1), 0);
+
+      document.getElementById('kpi-total').textContent = total;
+      document.getElementById('kpi-pending').textContent = pending;
+      document.getElementById('kpi-done').textContent = done;
+      document.getElementById('kpi-prizes').textContent = totalPrizes;
+
+      const q = searchInput.value.trim().toLowerCase();
+      const filtered = records.filter((r) => {
+        if (currentFilter === 'pending' && r.redeemed) return false;
+        if (currentFilter === 'redeemed' && !r.redeemed) return false;
+        if (q) {
+          const hay = `${r.code} ${r.station} ${r.time}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      recordsList.replaceChildren();
+      if (!filtered.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.textContent = records.length ? '找不到符合條件的紀錄' : '目前尚無中獎紀錄，學生在大屏達成 BINGO 連線後會即時顯示於此！';
+        recordsList.append(empty);
+        return;
+      }
+
+      for (const r of filtered) {
+        const row = document.createElement('div');
+        row.className = 'record-row'
+          + (r.redeemed ? ' redeemed' : '')
+          + (newlyArrivedIds.has(r.id) ? ' is-new' : '');
+
+        const code = document.createElement('div');
+        code.className = 'code-tag';
+        code.textContent = r.code;
+
+        const info = document.createElement('div');
+        info.className = 'record-info';
+
+        const main = document.createElement('div');
+        main.className = 'record-main';
+        main.textContent = `🎁 可扭蛋 ${r.prizes} 次（連線 ${r.lines} 條）`;
+
+        const sub = document.createElement('div');
+        sub.className = 'record-sub';
+        sub.innerHTML = `<span>🕒 ${r.time || '-'}</span><span>📺 ${r.station}</span>`
+          + (r.redeemed ? `<span style="color:#86efac;font-weight:800;">✅ 已核銷 ${r.redeemedAt || ''}</span>` : '<span style="color:#fda4af;font-weight:800;">⏳ 等待兌換</span>');
+
+        info.append(main, sub);
+
+        const actions = document.createElement('div');
+        actions.className = 'record-actions';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = r.redeemed ? 'btn-undo' : 'btn-redeem';
+        btn.textContent = r.redeemed ? '↩ 取消核銷' : '✅ 核銷領取';
+        btn.addEventListener('click', () => toggleRedeem(r));
+        actions.append(btn);
+
+        row.append(code, info, actions);
+        recordsList.append(row);
+      }
+    }
+
+    function syncRemoteSettingsUI() {
+      const sync = (id, val) => {
+        for (const btn of document.querySelectorAll(`#${id} button`)) {
+          btn.classList.toggle('selected', String(btn.dataset.val) === String(val));
+        }
+      };
+      sync('remote-duration', remoteSettings.roundSeconds);
+      sync('remote-board-mode', remoteSettings.boardMode);
+      sync('remote-perf', remoteSettings.perfMode);
+    }
+
+    function exportCSV() {
+      const headers = ['驗證碼', '中獎時間', '機台名稱', '連線數', '扭蛋次數', '核銷狀態', '核銷時間'];
+      const rows = records.map((r) => [
+        r.code,
+        r.time,
+        r.station,
+        r.lines,
+        r.prizes,
+        r.redeemed ? '已核銷' : '待核銷',
+        r.redeemedAt || ''
+      ]);
+      const csv = '\uFEFF' + [headers, ...rows]
+        .map((cols) => cols.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
+        .join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `christmas-gift-grab-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    /* ================= EVENTS & BOOT ================= */
+    function enterDashboard() {
+      pinGate.hidden = true;
+      dashboard.hidden = false;
+      fetchRecords();
+      fetchRemoteSettings();
+      clearInterval(pollTimer);
+      pollTimer = setInterval(fetchRecords, 2500);
+    }
+
+    pinForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (pinInput.value.trim() === TEACHER_PIN) {
+        try { sessionStorage.setItem(AUTH_SESSION_KEY, '1'); } catch {}
+        pinError.textContent = '';
+        enterDashboard();
+      } else {
+        pinError.textContent = '密碼錯誤，請重新輸入';
+        pinInput.select();
+      }
+    });
+
+    searchInput.addEventListener('input', renderRecords);
+    document.getElementById('filter-pills').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-filter]');
+      if (!btn) return;
+      currentFilter = btn.dataset.filter;
+      for (const b of document.querySelectorAll('#filter-pills button')) {
+        b.classList.toggle('active', b === btn);
+      }
+      renderRecords();
+    });
+
+    document.getElementById('btn-refresh').addEventListener('click', () => {
+      fetchRecords();
+      fetchRemoteSettings();
+    });
+    document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+    document.getElementById('btn-open-game').addEventListener('click', () => {
+      window.open('./index-bigscreen.html', '_blank');
+    });
+    document.getElementById('btn-clear-all').addEventListener('click', clearAllRecords);
+
+    const soundToggleBtn = document.getElementById('btn-sound-toggle');
+    soundToggleBtn.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      soundToggleBtn.setAttribute('aria-pressed', String(soundEnabled));
+      soundToggleBtn.textContent = soundEnabled ? '🔔 新中獎提示音：開' : '🔕 新中獎提示音：關';
+    });
+
+    document.getElementById('remote-duration').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-val]');
+      if (!btn) return;
+      remoteSettings.roundSeconds = Number(btn.dataset.val);
+      pushRemoteSettings();
+    });
+    document.getElementById('remote-board-mode').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-val]');
+      if (!btn) return;
+      remoteSettings.boardMode = btn.dataset.val;
+      pushRemoteSettings();
+    });
+    document.getElementById('remote-perf').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-val]');
+      if (!btn) return;
+      remoteSettings.perfMode = btn.dataset.val;
+      pushRemoteSettings();
+    });
+
+    // Auto-unlock if already verified in this tab session
+    try {
+      if (sessionStorage.getItem(AUTH_SESSION_KEY) === '1') enterDashboard();
+      else pinInput.focus();
+    } catch {
+      pinInput.focus();
+    }
+  </script>
+</body>
+</html>

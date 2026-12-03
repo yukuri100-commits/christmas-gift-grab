@@ -1,0 +1,5026 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Christmas Gift Grab｜聖誕禮物夾夾樂（大屏幕觸控版）</title>
+  <!-- Offline Local Three.js r128 & Cloud Config -->
+  <script src="./vendor/three.min.js"></script>
+  <script src="./cloud-config.js"></script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-deep: #0f2119;
+      --bg-panel: #163025;
+      --bg-card: #fff6e3;
+      --gold-bright: #ffe08a;
+      --gold-mid: #e6b85c;
+      --gold-deep: #9e7029;
+      --cranberry: #b82943;
+      --cranberry-dark: #7d192d;
+      --pine-light: #2e6f52;
+      --pine-mid: #1f4d39;
+      --lime-glow: #b7ff4a;
+      font-family: 'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', system-ui, sans-serif;
+      background: var(--bg-deep);
+      color: #fff5e0;
+    }
+
+    * { box-sizing: border-box; -webkit-touch-callout: none; }
+    [hidden] { display: none !important; }
+    html, body {
+      margin: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+    button:focus-visible, canvas:focus-visible {
+      outline: 3px solid var(--gold-bright);
+      outline-offset: 2px;
+    }
+    button:disabled { cursor: default; }
+
+    #game {
+      height: 100vh;
+      height: 100dvh;
+      display: grid;
+      grid-template-columns: clamp(275px, 29vw, 450px) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) auto;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 18% 12%, #295944 0%, transparent 48%),
+        linear-gradient(160deg, #132920 0%, #0d1d16 100%);
+    }
+
+    /* ================= LEFT RAIL: HUD + FLASHCARD + COLLECTION ================= */
+    #word-rail {
+      min-width: 0;
+      min-height: 0;
+      overflow-y: auto;
+      padding: clamp(12px, 1.35vw, 22px);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(9px, 1.25vh, 14px);
+      background:
+        radial-gradient(circle at 50% 0%, #2d5c4688, transparent 62%),
+        linear-gradient(168deg, #214032 0%, #13281f 58%, #0e1f18 100%);
+      border-right: 2px solid #c99d5788;
+      box-shadow: inset -1px 0 0 #ffe3a826, 6px 0 24px #06110d80;
+      z-index: 6;
+      scrollbar-width: thin;
+      scrollbar-color: #c99d5766 transparent;
+    }
+
+    .rail-brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #ebc07336;
+    }
+    .rail-brand-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 900;
+      font-size: clamp(14px, 1.2vw, 18px);
+      color: var(--gold-bright);
+      letter-spacing: 0.02em;
+      text-shadow: 0 2px 8px #00000066;
+    }
+    #prize-badge {
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 900;
+      color: #3a1f04;
+      background: linear-gradient(135deg, #ffe89e, #f5b942);
+      box-shadow: 0 0 14px #ffca5788;
+      animation: badgePulse 1.6s ease-in-out infinite;
+      white-space: nowrap;
+    }
+    @keyframes badgePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    .mobile-top-row { display: contents; }
+
+    .game-hud {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .round-stat {
+      position: relative;
+      overflow: hidden;
+      padding: 8px 10px 10px;
+      border: 1px solid #f0c77b66;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #1b3b2ef2, #12281ff5);
+      box-shadow: inset 0 1px 0 #ffffff1c, 0 4px 12px #07130e66;
+      display: grid;
+      align-content: center;
+      gap: 2px;
+      text-align: center;
+    }
+    .round-stat > span:first-child {
+      color: #ffde9e;
+      font-size: clamp(10px, 0.95vw, 13px);
+      font-weight: 800;
+      letter-spacing: 0.06em;
+    }
+    .round-number {
+      display: inline-flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 4px;
+      line-height: 1;
+    }
+    .round-number strong {
+      font-size: clamp(24px, 2.6vw, 38px);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 2px 8px #00000055;
+    }
+    .round-number small { font-weight: 800; opacity: 0.85; font-size: 13px; }
+
+    #timer-bar-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 4px;
+      background: #ffffff18;
+    }
+    #timer-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #6ee787, #ffe082);
+      transform-origin: left center;
+      transition: transform 0.12s linear, background 0.25s ease;
+    }
+
+    .round-stat.countdown {
+      background: linear-gradient(180deg, #f6d379, #dfa640);
+      color: #342107;
+      border-color: #ffebb3;
+    }
+    .round-stat.countdown > span:first-child { color: #472d08; }
+    .round-stat.countdown #timer-bar-fill { background: #6b3b07; }
+
+    .round-stat.urgent {
+      background: linear-gradient(180deg, #c22943, #89182c);
+      color: #fff8e6;
+      border-color: #ffadb6;
+      animation: urgentPulse 0.52s ease-in-out infinite;
+    }
+    .round-stat.urgent > span:first-child { color: #ffdbe0; }
+    .round-stat.urgent #timer-bar-fill { background: #ffe48f; }
+    @keyframes urgentPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 #ff4d6d66; }
+      50% { transform: scale(1.025); box-shadow: 0 0 18px 2px #ff4d6d88; }
+    }
+    .round-stat.expired { background: linear-gradient(180deg, #6e1f33, #4a1423); }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    #rail-title {
+      margin: 0;
+      color: var(--gold-bright);
+      font: 900 clamp(15px, 1.35vw, 21px)/1.2 'Noto Sans TC', sans-serif;
+    }
+    .rail-subhint {
+      font-size: 11.5px;
+      color: #bfd4c6;
+      font-weight: 700;
+    }
+
+    #card-placeholder {
+      margin: 0;
+      padding: 18px 14px;
+      border-radius: 15px;
+      border: 1.5px dashed #e5be7566;
+      background: linear-gradient(180deg, #1b392ca8, #13281fa8);
+      color: #d8e5d8;
+      text-align: center;
+      font-size: clamp(12.5px, 1.02vw, 15px);
+      line-height: 1.5;
+    }
+    #card-placeholder strong {
+      display: block;
+      font-size: 1.12em;
+      color: var(--gold-bright);
+      margin-bottom: 3px;
+    }
+
+    #reward-card {
+      --card-ink: #ad3047;
+      width: 100%;
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      background: var(--bg-card);
+      color: #2e241b;
+      border: 3px solid var(--card-ink);
+      border-radius: 16px;
+      box-shadow: 0 10px 26px #07120d88, 0 0 0 1px #ffe7b366;
+      overflow: hidden;
+    }
+    #reward-card.gold-bonus {
+      box-shadow: 0 10px 28px #07120d88, 0 0 22px #ffca4f99;
+    }
+    #reward-art {
+      display: block;
+      width: 100%;
+      aspect-ratio: 392 / 230;
+      height: auto;
+      max-height: 22dvh;
+      object-fit: cover;
+      background: #f6ead0;
+      border-bottom: 2px solid var(--card-ink);
+    }
+    #word-details { padding: 8px 10px 10px; text-align: center; }
+    #gold-card-step {
+      display: inline-block;
+      margin-bottom: 3px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ffe082, #ffc247);
+      color: #5b3700;
+      font-size: 11.5px;
+      font-weight: 900;
+    }
+    #reward-title {
+      color: var(--card-ink);
+      font: 900 clamp(20px, 2.35vw, 34px)/1.06 Georgia, serif;
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    #reward-subtitle {
+      font-size: clamp(13px, 1.15vw, 17px);
+      font-weight: 800;
+      margin: 3px 0 7px;
+      color: #463729;
+    }
+    #card-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    #card-progress {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: #e9dcc0;
+      color: #214b38;
+      font-size: 12.5px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+    #btn-listen-card {
+      background: linear-gradient(180deg, #2b644b, #1d4634);
+      color: #fff8e6;
+      border: 1px solid #7bc29d66;
+      border-radius: 999px;
+      padding: 5px 12px;
+      min-height: 31px;
+      font-size: 12.5px;
+      font-weight: 800;
+      box-shadow: 0 2px 6px #0d221944;
+    }
+    #btn-listen-card:hover { filter: brightness(1.1); transform: translateY(-1px); }
+
+    /* 16-Word Sticker Collection Grid */
+    #collection-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .collection-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+      color: #ffe3ab;
+    }
+    .collection-header small {
+      color: #b7cec0;
+      font-weight: 700;
+    }
+    #collection-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 5px;
+    }
+    .mini-card {
+      padding: 5px 3px 4px;
+      border-radius: 10px;
+      border: 1px solid #e6c17a33;
+      background: #10231bb8;
+      color: #c8d6cc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: 10px;
+      line-height: 1.1;
+      text-align: center;
+    }
+    .mini-card:hover {
+      border-color: #ffe08a99;
+      background: #1d3c2ee0;
+      transform: translateY(-1px);
+    }
+    .mini-card.has-one {
+      border-color: #cfab6375;
+      background: #1a372bd8;
+      color: #fff3da;
+    }
+    .mini-card.almost {
+      border-color: #ffd66e;
+      border-style: dashed;
+      background: linear-gradient(180deg, #3c3417e6, #242f22e6);
+      color: #ffe9ad;
+      box-shadow: 0 0 10px #ffca4b55;
+      animation: almostPulse 1.2s ease-in-out infinite;
+    }
+    @keyframes almostPulse {
+      0%, 100% { box-shadow: 0 0 6px #ffca4b44; }
+      50% { box-shadow: 0 0 14px #ffca4baa; }
+    }
+    .mini-card.in-line {
+      border-color: #fff0b0;
+      background: linear-gradient(180deg, #8a5a0ee8, #5c3a06e8);
+      color: #fff6d6;
+      box-shadow: 0 0 12px #ffc94799, inset 0 0 0 1px #ffe58f66;
+    }
+    .mini-card.just-bingo {
+      animation: bingoFlash 0.5s ease-in-out 4;
+    }
+    @keyframes bingoFlash {
+      0%, 100% { transform: scale(1); filter: brightness(1); }
+      50% { transform: scale(1.1); filter: brightness(1.5); }
+    }
+    .mini-check {
+      font-size: 9px;
+      font-weight: 900;
+      color: #8fe388;
+      min-height: 10px;
+    }
+    .mini-card.in-line .mini-check { color: #ffe27a; }
+    .mini-card.almost .mini-check { color: #ffd66e; }
+    .bingo-rule {
+      margin: 0;
+      font-size: 11px;
+      font-weight: 700;
+      color: #ffe3ab;
+      background: #ffffff10;
+      border: 1px dashed #e6c17a55;
+      border-radius: 8px;
+      padding: 4px 8px;
+      text-align: center;
+    }
+    #bingo-lines-text {
+      color: #ffe27a;
+      font-weight: 900;
+    }
+    .mini-card.active-word {
+      outline: 2px solid var(--gold-bright);
+      outline-offset: 0;
+    }
+    .mini-icon { font-size: 15px; line-height: 1.1; }
+    .mini-word {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 800;
+      font-size: 9.5px;
+    }
+    .mini-pips {
+      display: flex;
+      gap: 3px;
+      margin-top: 1px;
+    }
+    .mini-pip {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #ffffff24;
+      border: 1px solid #ffffff38;
+    }
+    .mini-pip.filled {
+      background: #ffd463;
+      border-color: #fff2b2;
+      box-shadow: 0 0 5px #ffc940;
+    }
+
+    /* ================= MAIN 3D KIOSK STAGE ================= */
+    #kiosk-frame {
+      position: relative;
+      min-height: 0;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 38%, #a67c58, #634430 88%);
+      box-shadow: inset 0 0 48px #1a0d0788;
+    }
+    /* Subtle Arcade Cabinet Top Valance Glow */
+    #kiosk-frame::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      box-shadow: inset 0 0 0 3px #e3b97340, inset 0 14px 32px #0f070452;
+      z-index: 2;
+    }
+
+    #webgl-canvas, #confetti-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #webgl-canvas { touch-action: none; }
+    #confetti-canvas { pointer-events: none; z-index: 4; }
+
+    .stage-tools {
+      position: absolute;
+      top: clamp(10px, 1.4vw, 20px);
+      right: clamp(10px, 1.4vw, 20px);
+      display: flex;
+      gap: 8px;
+      z-index: 5;
+    }
+    .stage-tools button {
+      min-width: 42px;
+      min-height: 42px;
+      padding: 7px 11px;
+      border: 1px solid #f4cb7d88;
+      border-radius: 12px;
+      background: #142a21e6;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 14px #0b161170;
+      font-size: 18px;
+      line-height: 1;
+    }
+    .stage-tools button:hover {
+      background: #1f4032f2;
+      transform: translateY(-1px);
+    }
+
+    #target-lock-pill {
+      position: absolute;
+      top: clamp(10px, 1.4vw, 20px);
+      left: clamp(10px, 1.4vw, 20px);
+      z-index: 5;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid #ffe49c99;
+      background: #142c22de;
+      backdrop-filter: blur(8px);
+      color: #ffeab3;
+      font-size: clamp(11px, 1.05vw, 14px);
+      font-weight: 800;
+      box-shadow: 0 4px 14px #0000004d;
+      pointer-events: none;
+    }
+    #target-lock-pill.locked {
+      background: linear-gradient(135deg, #21573be8, #163d2ae8);
+      border-color: #baff6b;
+      color: #ecffcf;
+      box-shadow: 0 0 16px #90f54255;
+    }
+    #target-lock-pill.gold-locked {
+      background: linear-gradient(135deg, #6b4307eb, #462903eb);
+      border-color: #ffe999;
+      color: #fff2b8;
+      box-shadow: 0 0 18px #ffc94785;
+    }
+
+    #delivery-label {
+      position: absolute;
+      z-index: 3;
+      transform: translate(-50%, -100%);
+      padding: 6px 12px 7px;
+      border: 1.5px solid #ffd285;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #1b4a38f2, #123326f2);
+      color: #fff5da;
+      font-size: clamp(11px, 1.35vw, 19px);
+      font-weight: 900;
+      line-height: 1.15;
+      text-align: center;
+      white-space: nowrap;
+      pointer-events: none;
+      box-shadow: 0 4px 14px #0e1c1580;
+      transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+    #delivery-label small {
+      display: block;
+      color: #ffd794;
+      font-size: 0.68em;
+      letter-spacing: 0.12em;
+    }
+    #delivery-label.ready {
+      background: linear-gradient(180deg, #f3ffb8, #c8f56f);
+      color: #183818;
+      border-color: #ffffff;
+      box-shadow: 0 0 26px #b5ff6be0;
+      transform: translate(-50%, -106%) scale(1.06);
+    }
+    #delivery-label.ready small { color: #285724; }
+
+    #gold-gift-label {
+      position: absolute;
+      z-index: 3;
+      transform: translate(-50%, -100%);
+      pointer-events: none;
+      padding: 4px 10px;
+      border: 1.5px solid #fff3b0;
+      border-radius: 999px;
+      white-space: nowrap;
+      color: #3d2200;
+      background: linear-gradient(135deg, #fff0a6, #ffbe3b);
+      box-shadow: 0 4px 16px #ffae2b99, 0 0 12px #ffe88f88;
+      font-size: clamp(11px, 1.05vw, 15px);
+      font-weight: 900;
+      animation: floatTag 1.8s ease-in-out infinite;
+    }
+    @keyframes floatTag {
+      0%, 100% { margin-top: 0; }
+      50% { margin-top: -5px; }
+    }
+    #gold-gift-label::after {
+      content: '';
+      position: absolute;
+      top: 100%;
+      left: calc(50% - 5px);
+      border: 5px solid transparent;
+      border-top-color: #ffbe3b;
+    }
+
+    /* Celebratory Gachapon Notice */
+    #prize-notice {
+      position: absolute;
+      z-index: 6;
+      top: clamp(14px, 2.2vw, 28px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: min(88%, 500px);
+      display: grid;
+      gap: 4px;
+      justify-items: center;
+      text-align: center;
+      padding: 12px clamp(16px, 2.4vw, 30px);
+      border: 2.5px solid #ffe294;
+      border-radius: 20px;
+      background:
+        radial-gradient(circle at 50% 0%, #c93854, #7c192d 85%);
+      color: #fff8e2;
+      box-shadow: 0 12px 34px #1d080cd9, 0 0 28px #ffca6266;
+      pointer-events: auto;
+      animation: popBanner 0.36s cubic-bezier(0.2, 1.25, 0.4, 1);
+    }
+    @keyframes popBanner {
+      from { opacity: 0; transform: translateX(-50%) scale(0.84); }
+      to { opacity: 1; transform: translateX(-50%) scale(1); }
+    }
+    #prize-notice strong {
+      color: #ffe59e;
+      font: 800 clamp(19px, 2.6vw, 36px)/1.05 'Cinzel', Georgia, serif;
+      text-shadow: 0 2px 10px #3f0a1499;
+    }
+    #prize-notice > span {
+      font-size: clamp(14px, 1.55vw, 22px);
+      font-weight: 900;
+    }
+    #prize-tally {
+      font-size: 13px;
+      font-weight: 800;
+      color: #ffe39b;
+    }
+
+    /* Round Summary Modal */
+    #round-summary {
+      position: absolute;
+      z-index: 7;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: min(90%, 540px);
+      max-height: 82%;
+      display: flex;
+      flex-direction: column;
+      color: #293c2f;
+      background: linear-gradient(180deg, #fff8e7, #f5e5c2);
+      border: 3px solid #c99649;
+      border-radius: 22px;
+      box-shadow: 0 20px 52px #0c0908b8, 0 0 0 1px #fff5da;
+      overflow: hidden;
+      animation: summaryIn 0.3s ease-out;
+    }
+    @keyframes summaryIn {
+      from { opacity: 0; transform: translate(-50%, -46%) scale(0.95); }
+      to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
+    .score-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: linear-gradient(135deg, #9c243c, #6e182a);
+      color: #fff5dc;
+      border-bottom: 3px solid #e3b96c;
+      padding: 14px 20px;
+    }
+    #summary-title { margin: 0; font-size: clamp(18px, 2vw, 27px); font-weight: 900; }
+    #summary-total { font-weight: 900; color: #ffe19c; font-size: clamp(13px, 1.25vw, 17px); white-space: nowrap; }
+
+    .summary-body {
+      padding: 14px 20px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    #summary-prize-callout {
+      padding: 10px 14px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #fff0ba, #ffd670);
+      border: 1.5px solid #d4962a;
+      color: #4b2b05;
+      font-weight: 900;
+      text-align: center;
+      font-size: 15px;
+    }
+    #summary-empty {
+      margin: 8px 0;
+      text-align: center;
+      color: #5b5243;
+      font-weight: 700;
+    }
+    #summary-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 7px; }
+    #summary-list li {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 11px;
+      border-radius: 12px;
+      background: #ffffffa8;
+      border: 1px solid #dfc38d;
+    }
+    .summary-emoji { font-size: 24px; line-height: 1; }
+    .summary-word-wrap { min-width: 0; }
+    .summary-word-wrap strong {
+      display: block;
+      font: 900 clamp(16px, 1.6vw, 22px)/1.12 Georgia, serif;
+      color: #7d2034;
+      overflow-wrap: anywhere;
+    }
+    .summary-word-wrap span {
+      font-size: 13px;
+      font-weight: 700;
+      color: #4b4336;
+    }
+    .summary-qty {
+      font-weight: 900;
+      color: #21523b;
+      background: #dff0e4;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 13px;
+    }
+    .summary-speak-btn {
+      border: 1px solid #2b644b44;
+      background: #23533e;
+      color: #fff8e6;
+      border-radius: 9px;
+      padding: 5px 9px;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .summary-speak-btn:hover { filter: brightness(1.12); }
+
+    #btn-summary-replay {
+      margin-top: 4px;
+      width: 100%;
+      padding: 12px 18px;
+      border-radius: 14px;
+      border: 2px solid #ffebb0;
+      background: linear-gradient(180deg, #ffdf85, #eba93b);
+      color: #362005;
+      font-size: 18px;
+      font-weight: 900;
+      box-shadow: 0 5px 14px #5e3d0c40;
+    }
+    #btn-summary-replay:hover { filter: brightness(1.06); transform: translateY(-1px); }
+
+    /* ================= FOOTER ARCADE CONTROL DECK (BIG SCREEN TOUCH) ================= */
+    #game-controls {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: clamp(14px, 2vw, 32px);
+      z-index: 8;
+      padding: clamp(12px, 1.35vh, 20px) clamp(16px, 2.2vw, 36px);
+      padding-bottom: max(14px, env(safe-area-inset-bottom));
+      border-top: 3px solid #e0b467aa;
+      background: linear-gradient(180deg, #1f3f31 0%, #0f2119 100%);
+      box-shadow: 0 -10px 32px #050f0a99, inset 0 1px 0 #ffe7b333;
+    }
+    #game-instruction {
+      margin: 0;
+      color: #fff4d4;
+      font-size: clamp(18px, 1.75vw, 28px);
+      line-height: 1.24;
+      font-weight: 900;
+      text-shadow: 0 2px 8px #00000066;
+    }
+    .keyboard-help {
+      margin: 5px 0 0;
+      color: #c8dbce;
+      font-size: clamp(13px, 1.05vw, 17px);
+      line-height: 1.28;
+      font-weight: 700;
+    }
+
+    #movement-controls { display: flex; gap: clamp(8px, 0.8vw, 14px); }
+    #movement-controls button, #btn-game-action {
+      min-height: clamp(72px, 7.2vw, 112px);
+      border-radius: 20px;
+      font-weight: 900;
+    }
+    #movement-controls button {
+      width: clamp(68px, 6.8vw, 106px);
+      padding: 0;
+      touch-action: none;
+      border: 2px solid #a9deb977;
+      background: linear-gradient(180deg, #3a7053, #234936);
+      color: #fff8e4;
+      font-size: clamp(28px, 3.2vw, 48px);
+      line-height: 1;
+      box-shadow: inset 0 2px 0 #ffffff38, 0 6px 0 #11261c, 0 10px 18px #00000059;
+    }
+    #movement-controls .height-button {
+      width: clamp(72px, 7.2vw, 112px);
+      color: #ffefe4;
+      background: linear-gradient(180deg, #a63d51, #732333);
+      border-color: #f7a6b088;
+      font-size: clamp(16px, 1.45vw, 23px);
+      box-shadow: inset 0 2px 0 #ffffff38, 0 6px 0 #45121d, 0 10px 18px #00000059;
+    }
+    #movement-controls [data-dir="raise"] { margin-left: clamp(8px, 1vw, 16px); }
+    #movement-controls button.active, #movement-controls button:active:not(:disabled) {
+      background: linear-gradient(180deg, #ffe28c, #e5ad42);
+      color: #2b2007;
+      border-color: #fff5cc;
+      transform: translateY(4px);
+      box-shadow: inset 0 1px 0 #ffffff70, 0 2px 0 #704f12;
+    }
+    #movement-controls button:disabled { opacity: 0.38; transform: none; }
+
+    #btn-game-action {
+      min-width: clamp(176px, 17vw, 280px);
+      padding: 10px 22px;
+      border: 3px solid #fff3c4;
+      background: linear-gradient(180deg, #ffe694 0%, #ebaa38 100%);
+      color: #2e1d05;
+      font-size: clamp(21px, 2.2vw, 35px);
+      line-height: 1.12;
+      box-shadow: inset 0 2px 0 #ffffff88, 0 7px 0 #8a5612, 0 12px 24px #00000070;
+    }
+    #btn-game-action:hover:not(:disabled) { filter: brightness(1.06); }
+    #btn-game-action:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow: inset 0 2px 0 #ffffff88, 0 3px 0 #8a5612, 0 5px 12px #00000066;
+    }
+    #btn-game-action[data-drop-ready] {
+      background: linear-gradient(180deg, #edffa6 0%, #98e637 100%);
+      border-color: #ffffff;
+      color: #16360e;
+      box-shadow: inset 0 2px 0 #ffffffa0, 0 7px 0 #447812, 0 0 30px #a6ff4dbb;
+    }
+    #btn-game-action[data-phase='ENDED'] {
+      background: linear-gradient(180deg, #ffe89e 0%, #f0b243 100%);
+    }
+    #btn-game-action:disabled {
+      background: linear-gradient(180deg, #314b3c, #24382d);
+      color: #b5c7bb;
+      border-color: #8eb09944;
+      box-shadow: 0 4px 0 #14221a;
+    }
+
+    /* ================= BIG-SCREEN OVERLAYS ================= */
+    #idle-attract {
+      position: absolute;
+      z-index: 5;
+      left: 50%;
+      bottom: clamp(20px, 4vh, 42px);
+      transform: translateX(-50%);
+      padding: 14px 28px;
+      border-radius: 999px;
+      border: 2.5px solid #ffe79e;
+      background: linear-gradient(135deg, #9c223be8, #6b1528eb);
+      color: #fff8e4;
+      font-size: clamp(18px, 1.9vw, 29px);
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      box-shadow: 0 12px 32px #00000075, 0 0 26px #ffca5766;
+      animation: attractFloat 2s ease-in-out infinite;
+      cursor: pointer;
+    }
+    @keyframes attractFloat {
+      0%, 100% { transform: translateX(-50%) translateY(0) scale(1); }
+      50% { transform: translateX(-50%) translateY(-6px) scale(1.03); }
+    }
+
+    /* Whole-Class Vocabulary Spotlight */
+    #word-spotlight {
+      position: absolute;
+      inset: 0;
+      z-index: 9;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 50%, #10251ccc, #07120de0);
+      backdrop-filter: blur(5px);
+      cursor: pointer;
+      animation: fadeSpot 0.22s ease-out;
+    }
+    @keyframes fadeSpot {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .spotlight-card {
+      width: min(86%, 560px);
+      background: #fff7e6;
+      color: #2e2318;
+      border: 5px solid var(--spot-ink, #b32841);
+      border-radius: 28px;
+      overflow: hidden;
+      box-shadow: 0 24px 64px #000000a8, 0 0 42px #ffd46a66;
+      text-align: center;
+      animation: spotPop 0.3s cubic-bezier(0.2, 1.28, 0.4, 1);
+    }
+    @keyframes spotPop {
+      from { transform: scale(0.78); opacity: 0.3; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    #spotlight-art {
+      display: block;
+      width: 100%;
+      aspect-ratio: 392 / 230;
+      border-bottom: 3px solid var(--spot-ink, #b32841);
+      background: #f8ecd2;
+    }
+    .spotlight-body {
+      padding: 16px 22px 20px;
+    }
+    #spotlight-badge {
+      display: inline-block;
+      margin-bottom: 6px;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ffe285, #ffbd3b);
+      color: #4f2c00;
+      font-size: clamp(13px, 1.25vw, 17px);
+      font-weight: 900;
+    }
+    #spotlight-word {
+      margin: 0;
+      color: var(--spot-ink, #b32841);
+      font: 900 clamp(34px, 4.2vw, 62px)/1.06 Georgia, serif;
+    }
+    #spotlight-zh {
+      margin: 6px 0 8px;
+      font-size: clamp(20px, 2.2vw, 32px);
+      font-weight: 900;
+      color: #3d2e20;
+    }
+    #spotlight-hint {
+      font-size: clamp(13px, 1.1vw, 16px);
+      font-weight: 800;
+      color: #265941;
+    }
+
+    /* Redemption Ticket inside Round Summary */
+    #redemption-ticket {
+      padding: 12px 16px;
+      border-radius: 16px;
+      border: 2.5px dashed #b87c1e;
+      background: linear-gradient(135deg, #fff5cb, #ffdf80);
+      color: #472804;
+      text-align: center;
+      display: grid;
+      gap: 4px;
+    }
+    #redemption-ticket .ticket-title {
+      font-size: clamp(16px, 1.5vw, 22px);
+      font-weight: 900;
+      color: #7d192d;
+    }
+    #redemption-ticket .ticket-code {
+      font: 900 clamp(22px, 2.2vw, 32px)/1.1 monospace;
+      letter-spacing: 0.14em;
+      color: #244b36;
+      background: #ffffffbf;
+      border-radius: 10px;
+      padding: 4px 12px;
+      justify-self: center;
+    }
+    #redemption-ticket .ticket-meta {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #5c3a0d;
+    }
+    .summary-footer-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+      margin-top: 4px;
+    }
+    #btn-pause-auto {
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 2px solid #bda26d;
+      background: #f2e1bc;
+      color: #3d2f18;
+      font-size: 14px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    /* Hidden Teacher Settings Modal */
+    .rail-brand-title {
+      cursor: pointer;
+      position: relative;
+    }
+    #teacher-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: #06120dc9;
+      backdrop-filter: blur(8px);
+    }
+    .teacher-panel {
+      width: min(94vw, 560px);
+      max-height: 88vh;
+      overflow-y: auto;
+      background: #173025;
+      color: #fff6e2;
+      border: 2px solid #e6be72;
+      border-radius: 22px;
+      padding: 20px 22px;
+      box-shadow: 0 22px 60px #000000b8;
+      display: grid;
+      gap: 14px;
+    }
+    .teacher-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #e6be7244;
+      padding-bottom: 10px;
+    }
+    .teacher-head h2 { margin: 0; font-size: 21px; color: var(--gold-bright); }
+    .teacher-close {
+      border: 1px solid #e6be7266;
+      background: #244a39;
+      border-radius: 10px;
+      padding: 6px 14px;
+      font-weight: 800;
+    }
+    .teacher-group {
+      display: grid;
+      gap: 6px;
+    }
+    .teacher-group label {
+      font-size: 14px;
+      font-weight: 800;
+      color: #ffe3a6;
+    }
+    .teacher-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .teacher-pills button {
+      padding: 8px 14px;
+      border-radius: 11px;
+      border: 1.5px solid #e6be7255;
+      background: #10241b;
+      color: #dce8df;
+      font-weight: 800;
+      font-size: 14px;
+    }
+    .teacher-pills button.selected {
+      background: linear-gradient(180deg, #ffe28c, #e5aa3e);
+      color: #2f1e05;
+      border-color: #fff4cc;
+    }
+    .teacher-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .teacher-danger {
+      padding: 9px 14px;
+      border-radius: 11px;
+      border: 1.5px solid #ff9aa688;
+      background: #8f2238;
+      color: #fff6e8;
+      font-weight: 900;
+      font-size: 14px;
+    }
+    #teacher-log-list {
+      margin: 0;
+      padding: 8px 10px;
+      list-style: none;
+      max-height: 150px;
+      overflow-y: auto;
+      border-radius: 12px;
+      background: #0d1d16;
+      border: 1px solid #e6be7233;
+      font-size: 13px;
+      display: grid;
+      gap: 5px;
+    }
+    #teacher-log-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #ffffff12;
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 820px) {
+      #game {
+        grid-template-columns: clamp(235px, 32vw, 310px) minmax(0, 1fr);
+      }
+      #game-controls { grid-template-columns: 1fr auto; gap: 8px; }
+      #control-instructions { grid-column: 1 / -1; }
+      #prize-notice { top: 58px; }
+    }
+
+    @media (max-width: 640px) and (orientation: portrait) {
+      #game {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+      }
+      #word-rail {
+        max-height: 27dvh;
+        padding: 8px 10px;
+        gap: 6px;
+        border-right: none;
+        border-bottom: 2px solid #c99d5788;
+      }
+      .rail-brand, #collection-panel, .section-head { display: none; }
+      .mobile-top-row {
+        display: grid;
+        grid-template-columns: 128px minmax(0, 1fr);
+        gap: 8px;
+        align-items: stretch;
+      }
+      .game-hud {
+        grid-template-columns: 1fr 1fr;
+        gap: 5px;
+      }
+      .round-stat { padding: 5px 6px 7px; border-radius: 10px; }
+      .round-number strong { font-size: 20px; }
+      #reward-card {
+        display: flex;
+        align-items: center;
+        max-height: 126px;
+      }
+      #reward-art {
+        width: 42%;
+        max-height: 122px;
+        border-bottom: 0;
+        border-right: 2px solid var(--card-ink);
+      }
+      #word-details { flex: 1; min-width: 0; padding: 4px 6px; }
+      #reward-title { font-size: clamp(15px, 4.2vw, 20px); }
+      #reward-subtitle { margin: 2px 0 4px; font-size: 12px; }
+      #card-placeholder { padding: 10px 8px; font-size: 12px; }
+    }
+
+    @media (max-width: 580px) {
+      #game-controls { grid-template-columns: minmax(0, 1fr); }
+      #movement-controls {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) repeat(2, minmax(0, 1.12fr));
+      }
+      #movement-controls button, #movement-controls .height-button { width: 100%; }
+      #movement-controls [data-dir="raise"] { margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main id="game">
+    <aside id="word-rail" aria-labelledby="rail-title">
+      <div class="rail-brand">
+        <span class="rail-brand-title" id="teacher-trigger" title="老師設定：長按 2.5 秒開啟">🎄 聖誕禮物夾夾樂</span>
+        <span id="prize-badge" hidden>🎁 可扭蛋 × 1</span>
+      </div>
+
+      <div class="mobile-top-row">
+        <div class="game-hud">
+          <div class="round-stat" id="timer-stat">
+            <span>剩餘時間</span>
+            <span class="round-number"><strong id="timer-seconds-text">50</strong><small>秒</small></span>
+            <div id="timer-bar-track"><div id="timer-bar-fill"></div></div>
+          </div>
+          <div class="round-stat">
+            <span>本局投遞</span>
+            <span class="round-number"><strong id="delivered-count">0</strong><small>份</small></span>
+          </div>
+        </div>
+
+        <div class="section-head">
+          <h1 id="rail-title">我的單字卡</h1>
+          <span class="rail-subhint">圖鑑連成一線換扭蛋</span>
+        </div>
+
+        <p id="card-placeholder">
+          <strong>🎅 準備開夾！</strong>
+          成功將禮物送進右側投遞口，即可揭曉聖誕英文單字卡！
+        </p>
+
+        <article id="reward-card" aria-labelledby="reward-title" hidden>
+          <canvas id="reward-art" width="392" height="230" aria-hidden="true"></canvas>
+          <div id="word-details">
+            <span id="gold-card-step" hidden></span>
+            <h2 id="reward-title" lang="en"></h2>
+            <p id="reward-subtitle"></p>
+            <div id="card-actions">
+              <span id="card-progress"></span>
+              <button id="btn-listen-card" type="button" aria-label="聽單字">🔊 聽發音</button>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <section id="collection-panel" aria-label="單字收集圖鑑">
+        <div class="collection-header">
+          <span>🎯 單字賓果圖鑑 <span id="bingo-collected">0</span>/16</span>
+          <small id="bingo-lines-text">已連線 0 條</small>
+        </div>
+        <p class="bingo-rule">橫、直、斜任一條 4 格集滿（4 張不同卡）＝ 扭蛋 1 次</p>
+        <div id="collection-grid"></div>
+      </section>
+    </aside>
+
+    <section id="kiosk-frame" aria-label="聖誕禮物夾夾樂機台">
+      <canvas id="webgl-canvas" tabindex="0" aria-label="3D 聖誕禮物機"></canvas>
+      <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+      <div id="target-lock-pill" hidden>🎯 移動爪子對準禮物</div>
+
+      <div class="stage-tools">
+        <button id="btn-mute" type="button" aria-label="靜音" aria-pressed="false" title="切換音效">🔊</button>
+        <button id="btn-fullscreen" type="button" aria-label="全螢幕" title="全螢幕">⛶</button>
+      </div>
+
+      <div id="delivery-label">投遞口<small>DROP ZONE</small></div>
+      <div id="gold-gift-label" hidden>✨ 金色禮物 · 抽 2 張卡</div>
+
+      <button id="idle-attract" type="button">👆 點這裡或按「開始遊戲」挑戰！</button>
+
+      <div id="word-spotlight" hidden>
+        <div class="spotlight-card" id="spotlight-card">
+          <canvas id="spotlight-art" width="392" height="230" aria-hidden="true"></canvas>
+          <div class="spotlight-body">
+            <span id="spotlight-badge" hidden></span>
+            <h2 id="spotlight-word" lang="en"></h2>
+            <p id="spotlight-zh"></p>
+            <div id="spotlight-hint">🔊 全班一起唸！點擊畫面繼續</div>
+          </div>
+        </div>
+      </div>
+
+      <section id="round-summary" aria-labelledby="summary-title" hidden>
+        <header class="score-heading">
+          <h2 id="summary-title">🎄 本局挑戰成果</h2>
+          <span id="summary-total"></span>
+        </header>
+        <div class="summary-body">
+          <div id="summary-prize-callout" hidden></div>
+          <div id="redemption-ticket" hidden>
+            <div class="ticket-title">🎟️ 教務處扭蛋兌換券</div>
+            <div class="ticket-code" id="ticket-code">XMAS-0000</div>
+            <div class="ticket-meta" id="ticket-meta"></div>
+          </div>
+          <p id="summary-empty" hidden>這一局還沒夾到禮物，對準發光鎖定圈再試一次吧！</p>
+          <ul id="summary-list"></ul>
+          <div class="summary-footer-row">
+            <button id="btn-summary-replay" type="button">🎁 下一位同學開始</button>
+            <button id="btn-pause-auto" type="button">⏸ 暫停倒數</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="prize-notice" role="status" hidden>
+        <strong lang="en">Merry Christmas!</strong>
+        <span id="prize-notice-text">🎉 BINGO！圖鑑連成一線！請至教務處扭扭蛋一次</span>
+        <small id="prize-tally" hidden></small>
+      </div>
+    </section>
+
+    <footer id="game-controls" aria-label="遊戲說明與操作">
+      <div id="control-instructions">
+        <p id="game-instruction" aria-live="polite">按「開始遊戲」展開 50 秒聖誕夾禮物挑戰！</p>
+        <p class="keyboard-help">觸控下方大按鈕移動夾爪 · 瞄準發光鎖定圈按「夾取」· 移至右側投遞口亮綠燈按「放下」</p>
+      </div>
+      <div id="movement-controls" role="group" aria-label="移動爪子">
+        <button type="button" data-dir="left" aria-label="向左">←</button>
+        <button type="button" data-dir="up" aria-label="往機台後方">↑</button>
+        <button type="button" data-dir="down" aria-label="往面前">↓</button>
+        <button type="button" data-dir="right" aria-label="向右">→</button>
+        <button type="button" class="height-button" data-dir="raise">升高</button>
+        <button type="button" class="height-button" data-dir="lower">降低</button>
+      </div>
+      <button id="btn-game-action" type="button">開始遊戲</button>
+    </footer>
+  </main>
+
+  <!-- Hidden Teacher Settings Drawer (Long-press top-left title 2.5s or Ctrl+Shift+T) -->
+  <div id="teacher-modal" hidden>
+    <div class="teacher-panel" role="dialog" aria-labelledby="teacher-title">
+      <div class="teacher-head">
+        <h2 id="teacher-title">👩‍🏫 教師大屏幕設定</h2>
+        <button type="button" class="teacher-close" id="btn-teacher-close">✕ 關閉</button>
+      </div>
+
+      <div class="teacher-group">
+        <label>賓果圖鑑模式</label>
+        <div class="teacher-pills" id="setting-board-mode">
+          <button type="button" data-val="per-round">每局歸零（輪流公平挑戰）</button>
+          <button type="button" data-val="shared">全班累積（跨局保留進度）</button>
+        </div>
+      </div>
+
+      <div class="teacher-group">
+        <label>每局遊戲時間</label>
+        <div class="teacher-pills" id="setting-duration">
+          <button type="button" data-val="30">30 秒</button>
+          <button type="button" data-val="50">50 秒</button>
+          <button type="button" data-val="60">60 秒</button>
+          <button type="button" data-val="90">90 秒</button>
+        </div>
+      </div>
+
+      <div class="teacher-group">
+        <label>顯示效能（Android 大屏幕建議選流暢模式）</label>
+        <div class="teacher-pills" id="setting-perf">
+          <button type="button" data-val="high">高畫質（電腦）</button>
+          <button type="button" data-val="eco">流暢省電（Android 大屏）</button>
+        </div>
+      </div>
+
+      <div class="teacher-group">
+        <label>教室音效音量</label>
+        <div class="teacher-pills" id="setting-volume">
+          <button type="button" data-val="1">標準 1.0x</button>
+          <button type="button" data-val="1.7">教室大聲 1.7x</button>
+        </div>
+      </div>
+
+      <div class="teacher-group">
+        <label>圖鑑與紀錄管理</label>
+        <div class="teacher-actions">
+          <button type="button" class="teacher-danger" id="btn-teacher-reset-board">🔄 立即清空圖鑑</button>
+          <button type="button" class="teacher-danger" id="btn-teacher-clear-log">🗑️ 清除今日中獎紀錄</button>
+        </div>
+      </div>
+
+      <div class="teacher-group">
+        <label>今日扭蛋兌換紀錄（最近 20 筆）</label>
+        <ul id="teacher-log-list"></ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================
+       1. BIG-SCREEN KIOSK CONFIG & GAME STATE
+       ========================================================== */
+    const KIOSK_CFG_KEY = 'christmas-gift-grab-kiosk-cfg-v1';
+    const KIOSK_LOG_KEY = 'christmas-gift-grab-kiosk-log-v1';
+
+    function loadKioskConfig() {
+      const isAndroid = /Android/i.test(navigator.userAgent);
+      const defaults = {
+        boardMode: 'per-round',
+        roundSeconds: 50,
+        perfMode: isAndroid ? 'eco' : 'high',
+        volumeScale: 1.7
+      };
+      try {
+        const saved = JSON.parse(localStorage.getItem(KIOSK_CFG_KEY));
+        return {
+          boardMode: saved?.boardMode === 'shared' ? 'shared' : 'per-round',
+          roundSeconds: [30, 50, 60, 90].includes(saved?.roundSeconds) ? saved.roundSeconds : defaults.roundSeconds,
+          perfMode: saved?.perfMode === 'eco' || saved?.perfMode === 'high' ? saved.perfMode : defaults.perfMode,
+          volumeScale: saved?.volumeScale === 1 ? 1 : 1.7
+        };
+      } catch {
+        return defaults;
+      }
+    }
+
+    const kioskConfig = loadKioskConfig();
+    function saveKioskConfig() {
+      try { localStorage.setItem(KIOSK_CFG_KEY, JSON.stringify(kioskConfig)); } catch {}
+    }
+
+    function loadRedemptionLog() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(KIOSK_LOG_KEY));
+        return Array.isArray(saved) ? saved.slice(0, 20) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    const CLOUD_CFG = window.XMAS_CLOUD_CONFIG || {};
+    const CLOUD_DB_URL = String(CLOUD_CFG.databaseURL || '').trim().replace(/\/+$/, '');
+    const STATION_NAME = new URLSearchParams(window.location.search).get('station')
+      || String(CLOUD_CFG.defaultStation || '主舞台大屏');
+    const CLOUD_QUEUE_KEY = 'christmas-gift-grab-cloud-queue-v1';
+
+    function loadCloudQueue() {
+      try {
+        const q = JSON.parse(localStorage.getItem(CLOUD_QUEUE_KEY));
+        return Array.isArray(q) ? q : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveCloudQueue(queue) {
+      try { localStorage.setItem(CLOUD_QUEUE_KEY, JSON.stringify(queue)); } catch {}
+    }
+
+    async function flushCloudQueue() {
+      if (!CLOUD_DB_URL) return;
+      const queue = loadCloudQueue();
+      if (!queue.length) return;
+      const remaining = [];
+      for (const item of queue) {
+        try {
+          const res = await fetch(`${CLOUD_DB_URL}/redemptions.json`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(item)
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        } catch {
+          remaining.push(item);
+        }
+      }
+      saveCloudQueue(remaining);
+    }
+
+    async function syncRemoteSettingsFromCloud() {
+      if (!CLOUD_DB_URL) return;
+      try {
+        const res = await fetch(`${CLOUD_DB_URL}/settings.json`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data || typeof data !== 'object') return;
+        let changed = false;
+        if ([30, 50, 60, 90].includes(Number(data.roundSeconds)) && Number(data.roundSeconds) !== kioskConfig.roundSeconds) {
+          kioskConfig.roundSeconds = Number(data.roundSeconds);
+          changed = true;
+        }
+        if ((data.boardMode === 'per-round' || data.boardMode === 'shared') && data.boardMode !== kioskConfig.boardMode) {
+          kioskConfig.boardMode = data.boardMode;
+          changed = true;
+        }
+        if ((data.perfMode === 'high' || data.perfMode === 'eco') && data.perfMode !== kioskConfig.perfMode) {
+          kioskConfig.perfMode = data.perfMode;
+          applyPerformanceMode();
+          changed = true;
+        }
+        if (changed) {
+          saveKioskConfig();
+          stages.IDLE[0] = `點擊下方「開始遊戲」展開 ${kioskConfig.roundSeconds} 秒挑戰！`;
+          if (appState.phase === 'IDLE') {
+            showRoundTime(kioskConfig.roundSeconds);
+            gameInstruction.textContent = stages.IDLE[0];
+          }
+        }
+      } catch {}
+    }
+
+    function appendRedemptionLog(entry) {
+      const fullEntry = {
+        ...entry,
+        timestamp: Date.now(),
+        station: STATION_NAME,
+        redeemed: false,
+        redeemedAt: ''
+      };
+      const log = loadRedemptionLog();
+      log.unshift(fullEntry);
+      try { localStorage.setItem(KIOSK_LOG_KEY, JSON.stringify(log.slice(0, 50))); } catch {}
+
+      if (CLOUD_DB_URL) {
+        const queue = loadCloudQueue();
+        queue.push(fullEntry);
+        saveCloudQueue(queue);
+        flushCloudQueue();
+      }
+    }
+
+    if (CLOUD_DB_URL) {
+      window.addEventListener('online', flushCloudQueue);
+      setInterval(flushCloudQueue, 12000);
+      setInterval(syncRemoteSettingsFromCloud, 8000);
+      setTimeout(() => {
+        flushCloudQueue();
+        syncRemoteSettingsFromCloud();
+      }, 1500);
+    }
+
+    const appState = {
+      muted: false,
+      phase: 'IDLE',
+      deadline: null,
+      clockPausedAt: null,
+      timer: kioskConfig.roundSeconds,
+      lastTickSec: kioskConfig.roundSeconds,
+      delivered: 0,
+      cardsEarnedThisRound: 0,
+      prizeSets: 0,
+      bingoLinesThisRound: 0,
+      input: { x: 0, y: 0, z: 0 }
+    };
+
+    /* ==========================================================
+       2. SYNTHESIZED WEB AUDIO ENGINE
+       ========================================================== */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.motorOsc = null;
+        this.motorGain = null;
+        this.motorFilter = null;
+        this.motorRunning = false;
+      }
+
+      ensureContext() {
+        if (appState.muted) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      }
+
+      playTone(freq, duration, type = 'sine', volume = 0.14, delay = 0, slideTo = null) {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+        }
+        const boostedVol = Math.min(0.55, volume * kioskConfig.volumeScale);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(boostedVol, now + 0.016);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.025);
+      }
+
+      playStartChime() {
+        // Jingle-bell inspired festive start chime
+        const notes = [659.25, 659.25, 659.25, 783.99, 1046.5];
+        const delays = [0, 0.10, 0.20, 0.32, 0.44];
+        notes.forEach((f, i) => {
+          this.playTone(f, i === 4 ? 0.38 : 0.14, 'triangle', 0.14, delays[i]);
+          this.playTone(f * 2, 0.10, 'sine', 0.04, delays[i]);
+        });
+      }
+
+      playGrabTrigger() {
+        this.playTone(520, 0.16, 'triangle', 0.12, 0, 240);
+        this.playTone(260, 0.20, 'sine', 0.09, 0.05, 150);
+      }
+
+      playClawClamp(hit = false) {
+        this.playTone(190, 0.08, 'square', 0.045, 0, 115);
+        if (hit) {
+          this.playTone(587.33, 0.12, 'triangle', 0.11, 0.04, 783.99);
+        } else {
+          this.playTone(300, 0.10, 'triangle', 0.08, 0.04, 220);
+        }
+      }
+
+      playNudgeWarn() {
+        this.playTone(310, 0.09, 'triangle', 0.10, 0, 250);
+        this.playTone(250, 0.11, 'triangle', 0.09, 0.09, 210);
+      }
+
+      playTick(urgent = false) {
+        this.playTone(urgent ? 988 : 740, 0.065, 'sine', urgent ? 0.12 : 0.06);
+      }
+
+      playDropReady() {
+        this.playTone(880, 0.10, 'sine', 0.10);
+        this.playTone(1174.66, 0.14, 'triangle', 0.10, 0.06);
+      }
+
+      playBonusReveal() {
+        this.playTone(783.99, 0.14, 'triangle', 0.12, 0);
+        this.playTone(1046.5, 0.16, 'triangle', 0.13, 0.08);
+        this.playTone(1567.98, 0.30, 'sine', 0.12, 0.16);
+      }
+
+      playPrizeJackpot() {
+        const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+        chord.forEach((n, idx) => {
+          this.playTone(n, 0.42, 'triangle', 0.14, idx * 0.065);
+          this.playTone(n * 1.5, 0.28, 'sine', 0.06, idx * 0.065 + 0.02);
+        });
+      }
+
+      playWinFanfare() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+        notes.forEach((n, idx) => {
+          this.playTone(n, idx === notes.length - 1 ? 0.52 : 0.20, 'triangle', 0.14, idx * 0.075);
+          this.playTone(n * 1.5, 0.22, 'sine', 0.055, idx * 0.075 + 0.02);
+        });
+      }
+
+      playMissSound() {
+        this.playTone(392, 0.16, 'triangle', 0.10, 0.00, 349);
+        this.playTone(329.63, 0.25, 'triangle', 0.10, 0.14, 261.63);
+      }
+
+      setMotorActive(active, pitchScale = 1.0) {
+        if (appState.muted || !active) {
+          if (this.motorGain && this.ctx) {
+            this.motorGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.04);
+          }
+          this.motorRunning = false;
+          return;
+        }
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+
+        if (!this.motorOsc) {
+          this.motorOsc = ctx.createOscillator();
+          this.motorFilter = this.ctx.createBiquadFilter();
+          this.motorGain = this.ctx.createGain();
+
+          this.motorOsc.type = 'sawtooth';
+          this.motorOsc.frequency.setValueAtTime(98, ctx.currentTime);
+          this.motorFilter.type = 'lowpass';
+          this.motorFilter.frequency.setValueAtTime(230, ctx.currentTime);
+          this.motorGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+
+          this.motorOsc.connect(this.motorFilter);
+          this.motorFilter.connect(this.motorGain);
+          this.motorGain.connect(ctx.destination);
+          this.motorOsc.start();
+        }
+        this.motorOsc.frequency.setTargetAtTime(94 * pitchScale, ctx.currentTime, 0.05);
+        this.motorGain.gain.setTargetAtTime(0.032, ctx.currentTime, 0.04);
+        this.motorRunning = true;
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    /* ==========================================================
+       3. PROCEDURAL WORKSHOP & CANDY CANE TEXTURES
+       ========================================================== */
+    function workshopRandom(seed) {
+      return () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+    }
+
+    function workshopWindow(isVertical) {
+      return isVertical
+        ? { x: 0.19, y: 0.305, w: 0.62, h: 0.32 }
+        : { x: 0.22, y: 0.28, w: 0.56, h: 0.41 };
+    }
+
+    function makeWorkshopTexture(canvas) {
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.anisotropy = 4;
+      return texture;
+    }
+
+    function paintWood(ctx, width, height, tones, seed, horizontal = false) {
+      const rand = workshopRandom(seed);
+      const across = horizontal ? height : width;
+      const length = horizontal ? width : height;
+      const boardCount = horizontal ? 8 : 12;
+      ctx.save();
+      if (horizontal) {
+        ctx.translate(width, 0);
+        ctx.rotate(Math.PI / 2);
+      }
+      for (let board = 0; board < boardCount; board++) {
+        const x = board * across / boardCount;
+        const span = across / boardCount;
+        const finish = ctx.createLinearGradient(x, 0, x + span, 0);
+        finish.addColorStop(0, tones[0]);
+        finish.addColorStop(0.24, tones[board % 2 === 0 ? 1 : 2]);
+        finish.addColorStop(0.84, tones[2]);
+        finish.addColorStop(1, tones[0]);
+        ctx.fillStyle = finish;
+        ctx.fillRect(x, 0, span + 1, length);
+        ctx.fillStyle = '#381e1638';
+        ctx.fillRect(x + span - 1.5, 0, 1.5, length);
+        for (let grain = 0; grain < 24; grain++) {
+          const startX = x + rand() * span;
+          const startY = rand() * length;
+          const run = (0.08 + rand() * 0.73) * length;
+          const sway = (rand() - 0.5) * span * 0.12;
+          ctx.strokeStyle = grain % 3 === 0 ? '#ffe4b528' : '#4a241c1d';
+          ctx.lineWidth = 0.65 + rand() * 1.3;
+          ctx.beginPath();
+          ctx.moveTo(startX, startY);
+          ctx.bezierCurveTo(startX + sway, startY + run * 0.34, startX - sway, startY + run * 0.74, startX, startY + run);
+          ctx.stroke();
+        }
+      }
+      for (let dot = 0; dot < 7500; dot++) {
+        ctx.fillStyle = dot % 2 ? '#fff7de22' : '#3d1e101c';
+        ctx.fillRect(rand() * across, rand() * length, 1 + rand() * 2, 1 + rand() * 1.8);
+      }
+      ctx.restore();
+    }
+
+    function createWorkshopWood(tones, horizontal) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 768;
+      paintWood(canvas.getContext('2d'), canvas.width, canvas.height, tones, horizontal ? 2512 : 1912, horizontal);
+      return makeWorkshopTexture(canvas);
+    }
+
+    function createCandyCaneTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff8ec';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = '#c8233f';
+      ctx.lineWidth = 34;
+      for (let offset = -256; offset < 512; offset += 85) {
+        ctx.beginPath();
+        ctx.moveTo(offset, 0);
+        ctx.lineTo(offset + 256, 256);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#e5b655';
+      ctx.lineWidth = 6;
+      for (let offset = -256; offset < 512; offset += 85) {
+        ctx.beginPath();
+        ctx.moveTo(offset + 24, 0);
+        ctx.lineTo(offset + 280, 256);
+        ctx.stroke();
+      }
+      const tex = makeWorkshopTexture(canvas);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 5);
+      return tex;
+    }
+
+    function createWorkshopBackdrop(width, height, isVertical) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      const rand = workshopRandom(1758);
+      const unit = Math.min(width, height);
+      paintWood(ctx, width, height, ['#83523b', '#bc8a5e', '#a9774f'], 5026);
+      const glow = ctx.createRadialGradient(width * 0.5, height * 0.44, unit * 0.08, width * 0.5, height * 0.44, unit * 0.74);
+      glow.addColorStop(0, '#ffe39c44');
+      glow.addColorStop(0.68, '#bf5c2112');
+      glow.addColorStop(1, '#2b171260');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, width, height);
+
+      paintWinterWindow();
+      paintWreath();
+      paintStocking();
+      paintGarland();
+      paintSign();
+      return makeWorkshopTexture(canvas);
+
+      function ellipse(x, y, rx, ry, fill, angle = 0) {
+        ctx.beginPath();
+        ctx.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
+        ctx.fillStyle = fill;
+        ctx.fill();
+      }
+
+      function shape(points, fill) {
+        ctx.beginPath();
+        ctx.moveTo(points[0][0], points[0][1]);
+        for (const [x, y] of points.slice(1)) ctx.lineTo(x, y);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+      }
+
+      function rounded(x, y, w, h, radius) {
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.lineTo(x + w - radius, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+        ctx.lineTo(x + w, y + h - radius);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+        ctx.lineTo(x + radius, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+        ctx.lineTo(x, y + radius);
+        ctx.quadraticCurveTo(x, y, x + radius, y);
+        ctx.closePath();
+      }
+
+      function paintWinterWindow() {
+        const layout = workshopWindow(isVertical);
+        const x = layout.x * width;
+        const y = layout.y * height;
+        const w = layout.w * width;
+        const h = layout.h * height;
+        const border = unit * 0.021;
+        ctx.save();
+        ctx.shadowColor = '#3f2018b5';
+        ctx.shadowBlur = border * 1.4;
+        ctx.shadowOffsetY = border * 0.65;
+        rounded(x - border, y - border, w + border * 2, h + border * 2, border * 1.8);
+        ctx.fillStyle = '#2c493b';
+        ctx.fill();
+        ctx.restore();
+        rounded(x - border * 0.50, y - border * 0.50, w + border, h + border, border * 1.24);
+        ctx.fillStyle = '#e7be82';
+        ctx.fill();
+
+        ctx.save();
+        rounded(x, y, w, h, border * 0.88);
+        ctx.clip();
+        ctx.translate(x, y);
+        const sky = ctx.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, '#162b47');
+        sky.addColorStop(0.38, '#285272');
+        sky.addColorStop(0.74, '#6b97b0');
+        sky.addColorStop(1, '#c8d6dc');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, w, h);
+
+        // Northern aurora ribbon
+        const aurora = ctx.createLinearGradient(0, h * 0.06, w, h * 0.36);
+        aurora.addColorStop(0, '#49f2a100');
+        aurora.addColorStop(0.32, '#5bf5b53d');
+        aurora.addColorStop(0.65, '#7de8ff36');
+        aurora.addColorStop(1, '#8ef7c800');
+        ctx.fillStyle = aurora;
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.26);
+        ctx.bezierCurveTo(w * 0.28, h * 0.05, w * 0.58, h * 0.36, w, h * 0.14);
+        ctx.lineTo(w, h * 0.38);
+        ctx.bezierCurveTo(w * 0.62, h * 0.50, w * 0.3, h * 0.20, 0, h * 0.40);
+        ctx.closePath();
+        ctx.fill();
+
+        // Full winter moon + Santa's distant sleigh silhouette
+        ellipse(w * 0.80, h * 0.22, h * 0.15, h * 0.15, '#ffe9a52e');
+        ellipse(w * 0.80, h * 0.22, h * 0.092, h * 0.092, '#fff0c7');
+        ctx.fillStyle = '#1b3149cc';
+        ctx.fillRect(w * 0.75, h * 0.215, w * 0.036, h * 0.016);
+        ellipse(w * 0.798, h * 0.212, w * 0.009, h * 0.008, '#1b3149cc');
+        ellipse(w * 0.818, h * 0.206, w * 0.009, h * 0.008, '#1b3149cc');
+
+        for (let i = 0; i < 130; i++) {
+          const radius = 0.6 + rand() * 2.1;
+          ellipse(rand() * w, rand() * h * 0.72, radius, radius, i % 4 ? '#f7fbf999' : '#ffe6adcf');
+        }
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.51);
+        ctx.bezierCurveTo(w * 0.22, h * 0.37, w * 0.29, h * 0.62, w * 0.55, h * 0.48);
+        ctx.bezierCurveTo(w * 0.75, h * 0.34, w * 0.86, h * 0.37, w, h * 0.51);
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.fillStyle = '#9db7c7';
+        ctx.fill();
+
+        for (let i = 0; i < 28; i++) {
+          const treeX = w * (0.01 + (i / 27) * 0.98);
+          const treeH = h * (0.09 + rand() * 0.23);
+          const bottom = h * (0.63 + (rand() - 0.5) * 0.08);
+          paintPine(treeX, bottom, treeH, i % 3 ? '#4c757d' : '#3a646b', 0.24);
+        }
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.70);
+        ctx.bezierCurveTo(w * 0.27, h * 0.56, w * 0.48, h * 0.91, w, h * 0.65);
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.fillStyle = '#d6e7ed';
+        ctx.fill();
+
+        // Cozy lit cabin in snow
+        const cx = w * 0.37, cy = h * 0.74, cw = w * 0.11, ch = h * 0.11;
+        ctx.fillStyle = '#6c4331';
+        ctx.fillRect(cx - cw / 2, cy - ch, cw, ch);
+        shape([[cx - cw * 0.66, cy - ch], [cx, cy - ch * 1.58], [cx + cw * 0.66, cy - ch]], '#eef6f8');
+        ctx.fillStyle = '#ffd97d';
+        ctx.fillRect(cx - cw * 0.24, cy - ch * 0.64, cw * 0.2, ch * 0.3);
+        ctx.fillRect(cx + cw * 0.06, cy - ch * 0.64, cw * 0.2, ch * 0.3);
+
+        paintPine(w * 0.13, h * 0.85, h * 0.49, '#2a5a59', 0.33);
+        paintPine(w * 0.90, h * 0.91, h * 0.53, '#2d594b', 0.32);
+        paintPine(w * 0.80, h * 0.84, h * 0.30, '#48736e', 0.32);
+        paintTreeLights(w * 0.90, h * 0.40, h * 0.53);
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.87);
+        ctx.quadraticCurveTo(w * 0.3, h * 0.71, w * 0.58, h * 0.89);
+        ctx.quadraticCurveTo(w * 0.86, h * 0.99, w, h * 0.90);
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.fillStyle = '#ebf3f4';
+        ctx.fill();
+        ctx.restore();
+
+        ctx.fillStyle = '#334d42';
+        ctx.fillRect(x + w * 0.5 - border * 0.30, y, border * 0.60, h);
+        ctx.fillRect(x, y + h * 0.53 - border * 0.24, w, border * 0.48);
+        ctx.fillStyle = '#c8a373';
+        ctx.fillRect(x + w * 0.5 - border * 0.30, y, border * 0.12, h);
+        ctx.fillRect(x, y + h * 0.53 - border * 0.24, w, border * 0.12);
+        rounded(x - border * 1.45, y + h + border * 0.36, w + border * 2.9, border * 0.82, border * 0.24);
+        ctx.fillStyle = '#deb47b';
+        ctx.fill();
+      }
+
+      function paintPine(x, y, h, color, spread) {
+        const w = h * spread;
+        ctx.fillStyle = '#5e463a';
+        ctx.fillRect(x - w * 0.095, y - h * 0.24, w * 0.19, h * 0.27);
+        shape([
+          [x, y - h], [x + w * 0.62, y - h * 0.62], [x + w * 0.37, y - h * 0.64],
+          [x + w * 0.84, y - h * 0.38], [x + w * 0.61, y - h * 0.43], [x + w, y - h * 0.10],
+          [x + w * 0.31, y - h * 0.20], [x - w * 0.84, y - h * 0.10], [x - w * 0.50, y - h * 0.42],
+          [x - w * 0.77, y - h * 0.37], [x - w * 0.38, y - h * 0.65], [x - w * 0.56, y - h * 0.61]
+        ], color);
+        shape([[x, y - h * 0.98], [x + w * 0.31, y - h * 0.78], [x + w * 0.54, y - h * 0.72],
+          [x + w * 0.10, y - h * 0.76], [x - w * 0.36, y - h * 0.69]], '#edf5f4db');
+      }
+
+      function paintTreeLights(x, y, treeHeight) {
+        const star = [];
+        for (let i = 0; i < 10; i++) {
+          const angle = i * Math.PI / 5 - Math.PI / 2;
+          const radius = treeHeight * (i % 2 ? 0.028 : 0.068);
+          star.push([x + radius * Math.cos(angle), y + radius * Math.sin(angle)]);
+        }
+        shape(star, '#ffe28f');
+        const cols = ['#ffdf8e', '#ff6e7a', '#7cf0ff', '#ffe9ad'];
+        [[ -0.062, 0.28 ], [ 0.085, 0.39 ], [ -0.1, 0.53 ], [ 0.13, 0.59 ], [ 0.01, 0.64 ], [ -0.17, 0.70 ], [ 0.21, 0.72 ]].forEach(([dx, dy], idx) => {
+          const r = treeHeight * 0.019;
+          ellipse(x + treeHeight * dx, y + treeHeight * dy, r * 2.1, r * 2.1, '#ffe39940');
+          ellipse(x + treeHeight * dx, y + treeHeight * dy, r, r, cols[idx % cols.length]);
+        });
+      }
+
+      function paintWreath() {
+        const x = width * (isVertical ? 0.10 : 0.109);
+        const y = height * 0.43;
+        const r = unit * (isVertical ? 0.058 : 0.075);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.shadowColor = '#3e1e1588';
+        ctx.shadowBlur = r * 0.2;
+        ctx.shadowOffsetY = r * 0.10;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.strokeStyle = '#234939';
+        ctx.lineWidth = r * 0.38;
+        ctx.stroke();
+        ctx.shadowColor = 'transparent';
+        for (let i = 0; i < 64; i++) {
+          const angle = i * Math.PI * 2 / 64;
+          const outer = r * (0.84 + rand() * 0.31);
+          ellipse(Math.cos(angle) * outer, Math.sin(angle) * outer,
+            r * (0.19 + rand() * 0.23), r * (0.075 + rand() * 0.08),
+            ['#25573d', '#3e6e4a', '#2d6346', '#5e8252'][i % 4], angle + 0.61);
+          if (i % 8 === 0) ellipse(Math.cos(angle) * r * 1.08, Math.sin(angle) * r * 1.08,
+            r * 0.088, r * 0.082, i % 16 ? '#db444b' : '#f2ba5c');
+        }
+        const bowY = r * 0.90;
+        shape([[0, bowY], [-r * 0.38, bowY + r * 0.54], [-r * 0.18, bowY + r * 0.44],
+          [-r * 0.08, bowY + r * 0.54], [r * 0.12, bowY]], '#a6263c');
+        shape([[0, bowY], [r * 0.41, bowY + r * 0.52], [r * 0.23, bowY + r * 0.48],
+          [r * 0.12, bowY + r * 0.58], [-r * 0.13, bowY]], '#c22f46');
+        ellipse(-r * 0.24, bowY - r * 0.04, r * 0.34, r * 0.17, '#d43f52', 0.32);
+        ellipse(r * 0.23, bowY - r * 0.04, r * 0.34, r * 0.17, '#cb374b', -0.31);
+        ellipse(0, bowY, r * 0.13, r * 0.14, '#eb5f64');
+        ctx.restore();
+      }
+
+      function paintStocking() {
+        const r = unit * (isVertical ? 0.049 : 0.068);
+        ctx.save();
+        ctx.translate(width * (isVertical ? 0.899 : 0.885), height * 0.46);
+        ctx.rotate(-0.14);
+        ctx.strokeStyle = '#8c3241';
+        ctx.lineWidth = r * 0.065;
+        ctx.beginPath();
+        ctx.ellipse(r * 0.37, -r * 1.08, r * 0.16, r * 0.22, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.shadowColor = '#43201788';
+        ctx.shadowBlur = r * 0.18;
+        ctx.shadowOffsetY = r * 0.13;
+        ctx.beginPath();
+        ctx.moveTo(r * 0.59, -r * 0.93);
+        ctx.lineTo(r * 0.59, r * 0.33);
+        ctx.bezierCurveTo(r * 0.58, r * 0.87, -r * 0.62, r * 1.14, -r * 0.84, r * 0.71);
+        ctx.bezierCurveTo(-r * 1.02, r * 0.34, -r * 0.57, r * 0.12, -r * 0.26, r * 0.15);
+        ctx.lineTo(-r * 0.28, -r * 0.93);
+        ctx.closePath();
+        const felt = ctx.createLinearGradient(-r * 0.8, 0, r * 0.6, 0);
+        felt.addColorStop(0, '#d84b54');
+        felt.addColorStop(1, '#a9273d');
+        ctx.fillStyle = felt;
+        ctx.fill();
+        rounded(-r * 0.42, -r * 1.0, r * 1.12, r * 0.34, r * 0.087);
+        ctx.fillStyle = '#fff0cd';
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = '#ffd28a';
+        ctx.lineWidth = r * 0.036;
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 6; i++) {
+          const angle = i * Math.PI / 3;
+          ctx.beginPath();
+          ctx.moveTo(r * 0.16, -r * 0.13);
+          ctx.lineTo(r * (0.16 + Math.cos(angle) * 0.25), r * (-0.13 + Math.sin(angle) * 0.25));
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function paintGarland() {
+        const left = width * 0.035;
+        const right = width * 0.965;
+        const heightAt = (t) => height * (0.066 + 0.052 * Math.sin(Math.PI * t));
+        const needles = ['#244e39', '#2e5d42', '#3f7350', '#5b8052', '#2f5a45'];
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 150; i++) {
+          const t = i / 149;
+          const x = left + (right - left) * t;
+          const y = heightAt(t);
+          const shift = (rand() - 0.48) * unit * 0.030;
+          const reach = unit * (0.012 + rand() * 0.026);
+          ctx.strokeStyle = needles[i % needles.length];
+          ctx.lineWidth = 2 + rand() * unit * 0.005;
+          ctx.beginPath();
+          ctx.moveTo(x, y + shift * 0.25);
+          ctx.quadraticCurveTo(x - reach * 0.52, y + shift * 0.59, x - reach, y + shift * 1.7);
+          ctx.stroke();
+        }
+        for (let i = 0; i < (isVertical ? 12 : 17); i++) {
+          const t = 0.035 + i * (isVertical ? 0.083 : 0.058);
+          const x = left + (right - left) * t;
+          const y = heightAt(t) + unit * (0.017 + (i % 2) * 0.009);
+          const halo = ctx.createRadialGradient(x, y, 0, x, y, unit * 0.022);
+          halo.addColorStop(0, '#ffe18fd8');
+          halo.addColorStop(1, '#ffc56600');
+          ctx.fillStyle = halo;
+          ctx.fillRect(x - unit * 0.024, y - unit * 0.024, unit * 0.048, unit * 0.048);
+          ellipse(x, y - unit * 0.005, unit * 0.003, unit * 0.003, '#4d6247');
+          ellipse(x, y, unit * 0.0054, unit * 0.0076, ['#ffe18e', '#f26d75', '#82eeff', '#fff0c4'][i % 4], (i % 2 - 0.5) * 0.45);
+        }
+        ctx.restore();
+      }
+
+      function paintSign() {
+        const w = width * (isVertical ? 0.78 : 0.62);
+        const h = height * 0.092;
+        const x = (width - w) / 2;
+        const y = height * (isVertical ? 0.158 : 0.142);
+        ctx.save();
+        ctx.shadowColor = '#331b12b8';
+        ctx.shadowBlur = unit * 0.015;
+        ctx.shadowOffsetY = unit * 0.008;
+        rounded(x, y, w, h, h * 0.26);
+        const plaque = ctx.createLinearGradient(x, y, x, y + h);
+        plaque.addColorStop(0, '#2e614c');
+        plaque.addColorStop(1, '#1b3e30');
+        ctx.fillStyle = plaque;
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = '#ebd49d';
+        ctx.lineWidth = Math.max(2.5, unit * 0.0035);
+        rounded(x + h * 0.075, y + h * 0.085, w - h * 0.15, h * 0.83, h * 0.18);
+        ctx.stroke();
+        ctx.font = '800 ' + Math.round(unit * (isVertical ? 0.054 : 0.045)) + 'px Cinzel, Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffebb5';
+        ctx.fillText('CHRISTMAS GIFT GRAB', width / 2, y + h * 0.53, w * 0.85);
+        ellipse(x + w * 0.042, y + h * 0.50, h * 0.048, h * 0.048, '#f0ca86');
+        ellipse(x + w * 0.958, y + h * 0.50, h * 0.048, h * 0.048, '#f0ca86');
+        ctx.restore();
+      }
+    }
+
+    /* ==========================================================
+       4. VOCABULARY & PERSISTENT COLLECTION PROGRESS
+       ========================================================== */
+    function getTargetGiftCount() {
+      return kioskConfig.perfMode === 'eco' ? 32 : 52;
+    }
+    const GIFT_PALETTE = [
+      [0xc72641, 0xffd573], [0x227559, 0xffe08a], [0xf4cf97, 0xb52445],
+      [0x3669a8, 0xfff0c7], [0xe36b7a, 0xffe8b5], [0x9e365a, 0xffcf66],
+      [0xe68a39, 0x852340], [0x4c8f7d, 0xffebc2], [0x61449c, 0xffd25e]
+    ];
+
+    const VOCABULARY = [
+      ['Santa', '聖誕老人', '🎅', '#b32841'],
+      ['Elf', '聖誕小精靈', '🧝', '#2d6f52'],
+      ['Snowman', '雪人', '⛄', '#3f7399'],
+      ['Gingerbread Man', '薑餅人', '🍪', '#9e5630'],
+      ['Nutcracker', '胡桃鉗士兵', '💂', '#ad2c44'],
+      ['Rudolph', '紅鼻子馴鹿魯道夫', '🦌', '#9c4b2f'],
+      ['Christmas Tree', '聖誕樹', '🎄', '#266348'],
+      ['Present', '禮物', '🎁', '#ab2f50'],
+      ['Star', '星星', '⭐', '#9e6f19'],
+      ['Wreath', '聖誕花環', '🌿', '#2f684b'],
+      ['Bell', '鈴鐺', '🔔', '#9b691e'],
+      ['Toy', '玩具熊', '🧸', '#965234'],
+      ['Candy Cane', '糖果拐杖', '🍬', '#b82541'],
+      ['Sleigh', '雪橇', '🛷', '#8f314b'],
+      ['Stocking', '聖誕襪', '🧦', '#b02d46'],
+      ['Ornament', '聖誕樹吊飾', '🔮', '#963053']
+    ];
+
+    /* ----------------------------------------------------------
+       BINGO COLLECTION RULE
+       左側 4×4 圖鑑：橫線 / 直線 / 斜線任一條 4 格都收集到
+       （= 4 張不同的卡）就可到教務處扭蛋 1 次。
+       每條線只兌換一次；16 格全滿後，下一張卡會開啟新的一輪圖鑑。
+       ---------------------------------------------------------- */
+    const BINGO_SIZE = 4;
+    const BINGO_LINES = (() => {
+      const lines = [];
+      for (let r = 0; r < BINGO_SIZE; r++) {
+        lines.push({ name: `第 ${r + 1} 橫排`, cells: [0, 1, 2, 3].map((c) => r * BINGO_SIZE + c) });
+      }
+      for (let c = 0; c < BINGO_SIZE; c++) {
+        lines.push({ name: `第 ${c + 1} 直排`, cells: [0, 1, 2, 3].map((r) => r * BINGO_SIZE + c) });
+      }
+      lines.push({ name: '左上→右下斜線', cells: [0, 5, 10, 15] });
+      lines.push({ name: '右上→左下斜線', cells: [3, 6, 9, 12] });
+      return lines;
+    })();
+
+    // 抽到「還沒收集」卡片的加權機率（0 = 完全隨機；0.5 = 一半機率保證新卡）
+    const NEW_CARD_BIAS = 0.5;
+
+    const BINGO_STORAGE_KEY = 'christmas-gift-grab-bingo-v2';
+    const SEEN_STORAGE_KEY = 'christmas-gift-grab-seen-v1';
+
+    function loadBingoState() {
+      if (kioskConfig.boardMode === 'per-round') {
+        return { cells: VOCABULARY.map(() => false), claimed: new Set() };
+      }
+      try {
+        const saved = JSON.parse(localStorage.getItem(BINGO_STORAGE_KEY));
+        return {
+          cells: VOCABULARY.map(([word]) => Boolean(saved?.cells?.[word])),
+          claimed: new Set((saved?.claimed || []).filter((i) => Number.isInteger(i) && i >= 0 && i < BINGO_LINES.length))
+        };
+      } catch {
+        return { cells: VOCABULARY.map(() => false), claimed: new Set() };
+      }
+    }
+
+    const bingo = loadBingoState();
+
+    function loadSeenCards() {
+      if (kioskConfig.boardMode === 'per-round') {
+        return VOCABULARY.map(() => false);
+      }
+      try {
+        const saved = JSON.parse(localStorage.getItem(SEEN_STORAGE_KEY));
+        return VOCABULARY.map(([word], i) => Boolean(saved?.[word]) || bingo.cells[i]);
+      } catch {
+        return VOCABULARY.map((_, i) => bingo.cells[i]);
+      }
+    }
+
+    const cardEverSeen = loadSeenCards();
+
+    function resetFreshRoundBoard() {
+      bingo.cells.fill(false);
+      bingo.claimed.clear();
+      cardEverSeen.fill(false);
+      saveCollection();
+    }
+
+    function saveCollection() {
+      try {
+        localStorage.setItem(BINGO_STORAGE_KEY, JSON.stringify({
+          cells: Object.fromEntries(VOCABULARY.map(([word], index) => [word, bingo.cells[index]])),
+          claimed: [...bingo.claimed]
+        }));
+        localStorage.setItem(SEEN_STORAGE_KEY, JSON.stringify(Object.fromEntries(
+          VOCABULARY.map(([word], index) => [word, cardEverSeen[index]])
+        )));
+      } catch {
+        // Ignore storage quota errors in restricted browsing modes.
+      }
+    }
+
+    function collectedCount() {
+      return bingo.cells.filter(Boolean).length;
+    }
+
+    function isLineComplete(line) {
+      return line.cells.every((cell) => bingo.cells[cell]);
+    }
+
+    /** 收集一格，回傳新完成（尚未兌換）的連線索引 */
+    function collectBingoCell(index) {
+      if (bingo.cells[index]) return { isNew: false, newLines: [] };
+      bingo.cells[index] = true;
+      const newLines = [];
+      BINGO_LINES.forEach((line, lineIndex) => {
+        if (!bingo.claimed.has(lineIndex) && isLineComplete(line)) {
+          bingo.claimed.add(lineIndex);
+          newLines.push(lineIndex);
+        }
+      });
+      return { isNew: true, newLines };
+    }
+
+    /** 16 格全滿 → 開新一輪圖鑑 */
+    function resetBingoIfFull() {
+      if (collectedCount() < VOCABULARY.length) return false;
+      bingo.cells.fill(false);
+      bingo.claimed.clear();
+      return true;
+    }
+
+    /** 只差 1 格就能連線的空格（聽牌格） */
+    function getAlmostCells() {
+      const almost = new Set();
+      BINGO_LINES.forEach((line, lineIndex) => {
+        if (bingo.claimed.has(lineIndex)) return;
+        const missing = line.cells.filter((cell) => !bingo.cells[cell]);
+        if (missing.length === 1) almost.add(missing[0]);
+      });
+      return almost;
+    }
+
+    function getCellsInCompletedLines() {
+      const cells = new Set();
+      bingo.claimed.forEach((lineIndex) => BINGO_LINES[lineIndex].cells.forEach((cell) => cells.add(cell)));
+      return cells;
+    }
+
+    function drawCard() {
+      const missing = bingo.cells.map((has, i) => (has ? -1 : i)).filter((i) => i >= 0);
+      const bias = kioskConfig.boardMode === 'per-round' ? 0.85 : NEW_CARD_BIAS;
+      if (missing.length && Math.random() < bias) {
+        // In per-round mode, favor cards that help complete an almost-finished line so single-round BINGO feels exciting!
+        if (kioskConfig.boardMode === 'per-round') {
+          const almost = [...getAlmostCells()];
+          if (almost.length && Math.random() < 0.65) {
+            return almost[Math.floor(Math.random() * almost.length)];
+          }
+        }
+        return missing[Math.floor(Math.random() * missing.length)];
+      }
+      return Math.floor(Math.random() * VOCABULARY.length);
+    }
+
+    /* ==========================================================
+       5. THREE.JS FESTIVE ARCADE SCENE, CLAW & PHYSICS ENGINE
+       ========================================================== */
+    const webglCanvas = document.getElementById('webgl-canvas');
+    const kioskFrame = document.getElementById('kiosk-frame');
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 100);
+    const renderer = new THREE.WebGLRenderer({
+      canvas: webglCanvas,
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance'
+    });
+    function applyPerformanceMode() {
+      const eco = kioskConfig.perfMode === 'eco';
+      renderer.setPixelRatio(eco ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = !eco;
+      keyLight.castShadow = !eco;
+      renderer.shadowMap.needsUpdate = true;
+    }
+
+    renderer.setPixelRatio(kioskConfig.perfMode === 'eco' ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = kioskConfig.perfMode !== 'eco';
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+
+    // Studio Festive Lighting
+    const hemiLight = new THREE.HemisphereLight(0xfff6e8, 0x5c6873, 0.92);
+    hemiLight.position.set(0, 12, 4);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffeacc, 0.98);
+    keyLight.position.set(3.2, 11.8, 8.8);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 1024;
+    keyLight.shadow.mapSize.height = 1024;
+    keyLight.shadow.camera.near = 2;
+    keyLight.shadow.camera.far = 30;
+    keyLight.shadow.camera.left = -9.5;
+    keyLight.shadow.camera.right = 9.5;
+    keyLight.shadow.camera.top = 10;
+    keyLight.shadow.camera.bottom = -8;
+    keyLight.shadow.bias = -0.0006;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xd4ebff, 0.44);
+    fillLight.position.set(-6.5, 4.8, 6.2);
+    scene.add(fillLight);
+
+    const warmInteriorLight = new THREE.PointLight(0xffdf9e, 0.42, 24);
+    warmInteriorLight.position.set(-1.2, 4.4, 3.8);
+    scene.add(warmInteriorLight);
+
+    const boxBounds = {
+      halfW: 5.0,
+      halfD: 2.35,
+      floorY: -3.45,
+      ceilY: 4.55,
+      isVertical: false
+    };
+
+    const boxGroup = new THREE.Group();
+    scene.add(boxGroup);
+
+    const sideWoodTexture = createWorkshopWood(['#875939', '#be9168', '#a67953'], false);
+    const floorWoodTexture = createWorkshopWood(['#8c5e41', '#c79f72', '#af865b'], true);
+    const candyCaneTexture = createCandyCaneTexture();
+    const workshopBackdropWide = createWorkshopBackdrop(1400, 1024, false);
+    const workshopBackdropTall = createWorkshopBackdrop(1024, 1500, true);
+
+    const sideWoodMaterial = new THREE.MeshStandardMaterial({
+      map: sideWoodTexture,
+      roughness: 0.90,
+      metalness: 0.05
+    });
+    const floorWoodMaterial = new THREE.MeshStandardMaterial({
+      map: floorWoodTexture,
+      color: 0xe6cca8,
+      roughness: 0.92,
+      metalness: 0.05
+    });
+    const backWallMat = new THREE.MeshStandardMaterial({
+      map: workshopBackdropWide,
+      roughness: 0.86,
+      metalness: 0.04
+    });
+    const candyPillarMat = new THREE.MeshStandardMaterial({
+      map: candyCaneTexture,
+      roughness: 0.35,
+      metalness: 0.08
+    });
+    const brassTrimMat = new THREE.MeshStandardMaterial({
+      color: 0xf2c56b,
+      roughness: 0.28,
+      metalness: 0.72
+    });
+    const railMetal = new THREE.MeshStandardMaterial({
+      color: 0x262d36,
+      roughness: 0.36,
+      metalness: 0.80
+    });
+
+    // 3D Twinkling Cabinet Fairy Bulbs
+    const bulbPalette = [0xffdf78, 0xff5468, 0x5eff9d, 0x6ce5ff];
+    const bulbMaterials = bulbPalette.map((hex) => new THREE.MeshStandardMaterial({
+      color: hex,
+      emissive: hex,
+      emissiveIntensity: 0.85,
+      roughness: 0.2
+    }));
+    const bulbSphereGeo = new THREE.SphereGeometry(0.085, 10, 10);
+
+    // Outdoor snow in the window
+    const workshopSnowCount = 42;
+    const workshopSnowGeometry = new THREE.BufferGeometry();
+    const workshopSnowPositions = new THREE.BufferAttribute(new Float32Array(workshopSnowCount * 3), 3);
+    workshopSnowPositions.setUsage(THREE.DynamicDrawUsage);
+    workshopSnowGeometry.setAttribute('position', workshopSnowPositions);
+
+    const flakeCanvas = document.createElement('canvas');
+    flakeCanvas.width = flakeCanvas.height = 32;
+    const flakeCtx = flakeCanvas.getContext('2d');
+    const flakeGradient = flakeCtx.createRadialGradient(16, 16, 0, 16, 16, 15);
+    flakeGradient.addColorStop(0, '#ffffff');
+    flakeGradient.addColorStop(0.45, '#ffffffcc');
+    flakeGradient.addColorStop(1, '#ffffff00');
+    flakeCtx.fillStyle = flakeGradient;
+    flakeCtx.fillRect(0, 0, 32, 32);
+    const softParticleTexture = new THREE.CanvasTexture(flakeCanvas);
+
+    const workshopSnow = new THREE.Points(workshopSnowGeometry, new THREE.PointsMaterial({
+      color: 0xfaf6ee,
+      size: 0.075,
+      map: softParticleTexture,
+      transparent: true,
+      opacity: 0.82,
+      depthWrite: false,
+      alphaTest: 0.05
+    }));
+    workshopSnow.frustumCulled = false;
+    scene.add(workshopSnow);
+
+    const reducedWorkshopMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const snowRand = workshopRandom(121225);
+    const snowSeeds = Array.from({ length: workshopSnowCount }, () => ({
+      x: 0.045 + snowRand() * 0.91,
+      y: snowRand(),
+      fall: 0.04 + snowRand() * 0.075,
+      sway: snowRand() * Math.PI * 2
+    }));
+
+    function updateWorkshopSnow(now) {
+      const pane = workshopWindow(boxBounds.isVertical);
+      const width = boxBounds.halfW * 2 + 0.2;
+      const height = boxBounds.ceilY - boxBounds.floorY + 0.2;
+      const top = boxBounds.ceilY + 0.1;
+      const seconds = reducedWorkshopMotion.matches ? 0 : now * 0.001;
+      for (let i = 0; i < snowSeeds.length; i++) {
+        const flake = snowSeeds[i];
+        const x = flake.x + Math.sin(seconds * 0.88 + flake.sway) * 0.02;
+        const y = 0.025 + ((flake.y + seconds * flake.fall) % 1) * 0.95;
+        const behindFrame = Math.abs(x - 0.5) < 0.021 || Math.abs(y - 0.53) < 0.022;
+        workshopSnowPositions.setXYZ(
+          i,
+          (pane.x + pane.w * x - 0.5) * width,
+          top - (pane.y + pane.h * y) * height,
+          -boxBounds.halfD + (behindFrame ? -0.03 : 0.016)
+        );
+      }
+      workshopSnowPositions.needsUpdate = true;
+
+      // Twinkle the 3D cabinet fairy lights
+      if (!reducedWorkshopMotion.matches) {
+        for (let i = 0; i < bulbMaterials.length; i++) {
+          bulbMaterials[i].emissiveIntensity = 0.58 + 0.45 * Math.sin(seconds * 3.4 + i * 1.55);
+        }
+      }
+    }
+
+    function buildWorkshopBox() {
+      while (boxGroup.children.length > 0) {
+        const c = boxGroup.children[0];
+        if (c.geometry && c.geometry !== bulbSphereGeo) c.geometry.dispose();
+        boxGroup.remove(c);
+      }
+
+      const W = boxBounds.halfW * 2;
+      const H = boxBounds.ceilY - boxBounds.floorY;
+      const D = boxBounds.halfD * 2;
+      const midY = (boxBounds.ceilY + boxBounds.floorY) * 0.5;
+
+      backWallMat.map = boxBounds.isVertical ? workshopBackdropTall : workshopBackdropWide;
+      backWallMat.needsUpdate = true;
+
+      const backWallMesh = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.2, H + 0.2), backWallMat);
+      backWallMesh.position.set(0, midY, -boxBounds.halfD);
+      backWallMesh.receiveShadow = true;
+      boxGroup.add(backWallMesh);
+
+      const apron = 32;
+      const wallDepth = D + apron;
+      sideWoodTexture.wrapS = THREE.RepeatWrapping;
+      sideWoodTexture.wrapT = THREE.RepeatWrapping;
+      floorWoodTexture.wrapT = THREE.RepeatWrapping;
+
+      function woodPlane(width, height, repeatU, repeatV) {
+        const panel = new THREE.PlaneGeometry(width, height);
+        const uv = panel.attributes.uv;
+        for (let i = 0; i < uv.count; i++) {
+          uv.setXY(i, uv.getX(i) * repeatU, uv.getY(i) * repeatV);
+        }
+        return panel;
+      }
+
+      // Floor
+      const floorMesh = new THREE.Mesh(woodPlane(W + 0.2, wallDepth, 1, wallDepth / D), floorWoodMaterial);
+      floorMesh.rotation.x = -Math.PI / 2;
+      floorMesh.position.set(0, boxBounds.floorY, apron / 2);
+      floorMesh.receiveShadow = true;
+      boxGroup.add(floorMesh);
+
+      // Ceiling (FIXED: proper tiled UV so ceiling wood grain is crisp, not stretched 8x!)
+      const ceilingMesh = new THREE.Mesh(woodPlane(W + 0.2, wallDepth, 1, wallDepth / D), sideWoodMaterial);
+      ceilingMesh.rotation.x = Math.PI / 2;
+      ceilingMesh.position.set(0, boxBounds.ceilY, apron / 2);
+      boxGroup.add(ceilingMesh);
+
+      // Left & Right Walls
+      const leftWallMesh = new THREE.Mesh(woodPlane(wallDepth, H + 0.2, wallDepth / D, 1), sideWoodMaterial);
+      leftWallMesh.rotation.y = Math.PI / 2;
+      leftWallMesh.position.set(-boxBounds.halfW, midY, apron / 2);
+      leftWallMesh.receiveShadow = true;
+      boxGroup.add(leftWallMesh);
+
+      const rightWallMesh = new THREE.Mesh(woodPlane(wallDepth, H + 0.2, wallDepth / D, 1), sideWoodMaterial);
+      rightWallMesh.rotation.y = -Math.PI / 2;
+      rightWallMesh.position.set(boxBounds.halfW, midY, apron / 2);
+      rightWallMesh.receiveShadow = true;
+      boxGroup.add(rightWallMesh);
+
+      // Festive Candy-Cane Corner Columns + Brass Caps
+      const pillarGeo = new THREE.CylinderGeometry(0.11, 0.11, H, 16);
+      const capGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.16, 16);
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          const px = sx * (boxBounds.halfW - 0.10);
+          const pz = sz * (boxBounds.halfD - 0.08);
+          const pillar = new THREE.Mesh(pillarGeo, candyPillarMat);
+          pillar.position.set(px, midY, pz);
+          boxGroup.add(pillar);
+
+          for (const cy of [boxBounds.floorY + 0.08, boxBounds.ceilY - 0.08]) {
+            const cap = new THREE.Mesh(capGeo, brassTrimMat);
+            cap.position.set(px, cy, pz);
+            boxGroup.add(cap);
+          }
+        }
+      }
+
+      // 3D Twinkling Fairy Lights along top frame
+      const bulbCountX = boxBounds.isVertical ? 11 : 17;
+      for (let i = 0; i < bulbCountX; i++) {
+        const t = (i + 0.5) / bulbCountX;
+        const bx = -boxBounds.halfW + 0.35 + t * (W - 0.7);
+        const sag = Math.sin(t * Math.PI) * 0.14;
+        const bulb = new THREE.Mesh(bulbSphereGeo, bulbMaterials[i % bulbMaterials.length]);
+        bulb.position.set(bx, boxBounds.ceilY - 0.18 - sag, boxBounds.halfD - 0.05);
+        boxGroup.add(bulb);
+      }
+
+      // Gantry Overhead Rail System
+      const sideRailGeo = new THREE.BoxGeometry(0.10, 0.10, D - 0.3);
+      for (const sx of [-1, 1]) {
+        const sRail = new THREE.Mesh(sideRailGeo, railMetal);
+        sRail.position.set(sx * (boxBounds.halfW - 0.25), boxBounds.ceilY - 0.08, 0);
+        boxGroup.add(sRail);
+      }
+      const trackBarMesh = new THREE.Mesh(new THREE.BoxGeometry(W - 0.4, 0.11, 0.20), railMetal);
+      trackBarMesh.position.set(0, boxBounds.ceilY - 0.11, 0);
+      boxGroup.add(trackBarMesh);
+      clawState.gantryBridge = trackBarMesh;
+    }
+
+    /* ----------------------------------------------------------
+       3D FESTIVE MECHANICAL CLAW & REALISTIC GRIP KINEMATICS
+       ---------------------------------------------------------- */
+    const clawState = {
+      x: -0.8,
+      z: 0,
+      y: 1.2,
+      restY: 1.2,
+      targetY: 1.2,
+      vx: 0,
+      vz: 0,
+      swayAngleX: 0,
+      swayVelX: 0,
+      swayAngleZ: 0,
+      swayVelZ: 0,
+      prongOpen: 0.34,
+      targetProngOpen: 0.34,
+      gripEvaluated: false,
+      targetedPrize: null,
+      capturedPrize: null,
+      droppingGift: null,
+      openingGift: null,
+      validRelease: false,
+      phaseTimer: 0,
+      gantryBridge: null
+    };
+
+    const clawAnchorGroup = new THREE.Group();
+    scene.add(clawAnchorGroup);
+
+    const clawSwayPivot = new THREE.Group();
+    clawAnchorGroup.add(clawSwayPivot);
+
+    const cableMat = new THREE.MeshStandardMaterial({
+      color: 0xd9b86c,
+      metalness: 0.85,
+      roughness: 0.25
+    });
+    const cableMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 10), cableMat);
+    clawSwayPivot.add(cableMesh);
+
+    const trolleyMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.58, 0.18, 0.44),
+      new THREE.MeshStandardMaterial({ color: 0x99253c, metalness: 0.55, roughness: 0.34 })
+    );
+    clawAnchorGroup.add(trolleyMesh);
+
+    const clawHeadGroup = new THREE.Group();
+    clawSwayPivot.add(clawHeadGroup);
+
+    const graphiteMetalMat = new THREE.MeshStandardMaterial({
+      color: 0x2f3640,
+      metalness: 0.84,
+      roughness: 0.24
+    });
+    const brushedSilverMat = new THREE.MeshStandardMaterial({
+      color: 0xdce3ec,
+      metalness: 0.88,
+      roughness: 0.20
+    });
+    const clawBeaconMat = new THREE.MeshStandardMaterial({
+      color: 0xb7ff3c,
+      emissive: 0x92eb15,
+      emissiveIntensity: 0.78,
+      roughness: 0.24,
+      metalness: 0.15
+    });
+    const festiveHousingMat = new THREE.MeshStandardMaterial({
+      color: 0xb0253f,
+      roughness: 0.30,
+      metalness: 0.52
+    });
+
+    const shaftSegments = 5;
+    for (let i = 0; i < shaftSegments; i++) {
+      const yPos = 0.26 + i * 0.16;
+      const glowRing = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.08, 20), clawBeaconMat);
+      glowRing.position.y = yPos;
+      glowRing.castShadow = true;
+      clawHeadGroup.add(glowRing);
+
+      const collar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.134, 0.134, 0.08, 20),
+        i % 2 === 0 ? festiveHousingMat : brassTrimMat
+      );
+      collar.position.y = yPos + 0.08;
+      collar.castShadow = true;
+      clawHeadGroup.add(collar);
+    }
+
+    const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.15, 0.12, 18), brassTrimMat);
+    topCap.position.y = 0.26 + shaftSegments * 0.16 + 0.02;
+    clawHeadGroup.add(topCap);
+
+    const hubHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.25, 0.25, 22), festiveHousingMat);
+    hubHousing.position.y = 0.08;
+    hubHousing.castShadow = true;
+    clawHeadGroup.add(hubHousing);
+
+    const hubAccentRing = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.03, 12, 28), clawBeaconMat);
+    hubAccentRing.rotation.x = Math.PI / 2;
+    hubAccentRing.position.y = 0.02;
+    clawHeadGroup.add(hubAccentRing);
+
+    const prongPivots = [];
+    for (let i = 0; i < 3; i++) {
+      const radialWrap = new THREE.Group();
+      radialWrap.rotation.y = (i * Math.PI * 2) / 3 + Math.PI / 6;
+      clawHeadGroup.add(radialWrap);
+
+      const pivot = new THREE.Group();
+      pivot.position.set(0.19, -0.02, 0);
+      radialWrap.add(pivot);
+
+      const shoulderPin = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.095, 12), brassTrimMat);
+      shoulderPin.rotation.x = Math.PI / 2;
+      pivot.add(shoulderPin);
+
+      const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.56, 0.075), brushedSilverMat);
+      upperArm.position.set(0.17, -0.22, 0);
+      upperArm.rotation.z = 0.62;
+      upperArm.castShadow = true;
+      pivot.add(upperArm);
+
+      const elbowJoint = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.10, 12), clawBeaconMat);
+      elbowJoint.rotation.x = Math.PI / 2;
+      elbowJoint.position.set(0.34, -0.44, 0);
+      pivot.add(elbowJoint);
+
+      const lowerArm = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.56, 0.068), graphiteMetalMat);
+      lowerArm.position.set(0.20, -0.68, 0);
+      lowerArm.rotation.z = -0.48;
+      lowerArm.castShadow = true;
+      pivot.add(lowerArm);
+
+      const tipPad = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 12), clawBeaconMat);
+      tipPad.position.set(0.06, -0.92, 0);
+      pivot.add(tipPad);
+
+      prongPivots.push(pivot);
+    }
+
+    const clawGlowLight = new THREE.PointLight(0xb7ff3c, 0.45, 4.4);
+    clawGlowLight.position.set(0, 0.2, 0.3);
+    clawHeadGroup.add(clawGlowLight);
+
+    /* ----------------------------------------------------------
+       PRIZES, GOLDEN HALO & 3D DELIVERY CHUTE
+       ---------------------------------------------------------- */
+    const prizes = [];
+    const prizeGroup = new THREE.Group();
+    scene.add(prizeGroup);
+
+    const unitBox = new THREE.BoxGeometry(1, 1, 1);
+    const bowLoop = new THREE.TorusGeometry(1, 0.21, 7, 16);
+    const giftMaterials = GIFT_PALETTE.map(([paper, ribbon]) => ({
+      paper: new THREE.MeshStandardMaterial({ color: paper, roughness: 0.58, metalness: 0.05 }),
+      ribbon: new THREE.MeshStandardMaterial({ color: ribbon, roughness: 0.28, metalness: 0.24 })
+    }));
+    const goldGiftMaterials = {
+      paper: new THREE.MeshStandardMaterial({
+        color: 0xffc836,
+        emissive: 0xe89010,
+        emissiveIntensity: 0.44,
+        roughness: 0.22,
+        metalness: 0.42
+      }),
+      ribbon: new THREE.MeshStandardMaterial({
+        color: 0xa11b36,
+        roughness: 0.25,
+        metalness: 0.22
+      })
+    };
+
+    // Highlight box outline for currently targeted gift
+    const targetHighlightRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.42, 0.52, 32),
+      new THREE.MeshBasicMaterial({ color: 0xbaff59, side: THREE.DoubleSide, transparent: true, opacity: 0.88, toneMapped: false })
+    );
+    targetHighlightRing.rotation.x = -Math.PI / 2;
+    targetHighlightRing.visible = false;
+    scene.add(targetHighlightRing);
+
+    // Magical Golden Gift Halo & Floating Sparkles
+    const goldAuraGroup = new THREE.Group();
+    const goldHaloRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.46, 0.58, 36),
+      new THREE.MeshBasicMaterial({ color: 0xffe680, side: THREE.DoubleSide, transparent: true, opacity: 0.85, toneMapped: false })
+    );
+    goldHaloRing.rotation.x = -Math.PI / 2;
+    goldAuraGroup.add(goldHaloRing);
+    goldAuraGroup.visible = false;
+    scene.add(goldAuraGroup);
+
+    const goldGiftLabel = document.getElementById('gold-gift-label');
+    const targetLockPill = document.getElementById('target-lock-pill');
+    let goldenGift = null;
+
+    const trayMaterial = new THREE.MeshStandardMaterial({ color: 0x1f6649, roughness: 0.52 });
+    const chuteWallMat = new THREE.MeshStandardMaterial({
+      color: 0x8f2238,
+      roughness: 0.44,
+      metalness: 0.18
+    });
+    const trimMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffd479,
+      emissive: 0xf8a63c,
+      emissiveIntensity: 0.18,
+      roughness: 0.30,
+      metalness: 0.45
+    });
+    const tray = new THREE.Group();
+    scene.add(tray);
+
+    function addBox(parent, material, x, y, z, width, height, depth, shadow = false) {
+      const mesh = new THREE.Mesh(unitBox, material);
+      mesh.position.set(x, y, z);
+      mesh.scale.set(width, height, depth);
+      mesh.castShadow = shadow;
+      mesh.receiveShadow = shadow;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    function mergeGiftParts(group, material) {
+      const parts = group.children.filter((part) => part.isMesh && part.material === material);
+      const positions = [];
+      const normals = [];
+      for (const part of parts) {
+        part.updateMatrix();
+        const geometry = part.geometry.toNonIndexed();
+        geometry.applyMatrix4(part.matrix);
+        positions.push(...geometry.attributes.position.array);
+        normals.push(...geometry.attributes.normal.array);
+        geometry.dispose();
+        group.remove(part);
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      const batch = new THREE.Mesh(geometry, material);
+      batch.castShadow = parts.some((part) => part.castShadow);
+      batch.receiveShadow = batch.castShadow;
+      group.add(batch);
+    }
+
+    function getDeliveryZone() {
+      const width = boxBounds.isVertical ? 1.72 : 2.20;
+      const left = boxBounds.halfW - width - 0.12;
+      return {
+        left,
+        x: left + width / 2,
+        z: 0.08,
+        width,
+        depth: 3.12,
+        rim: 0.09,
+        wallH: 0.56,
+        floor: boxBounds.floorY + 0.16
+      };
+    }
+
+    const trayGlow = new THREE.PointLight(0xffd685, 0.48, 4.5, 2);
+    scene.add(trayGlow);
+    const trayLabel = document.getElementById('delivery-label');
+    const trayScreenPoint = new THREE.Vector3();
+
+    // Upgraded Laser Guide Beam & Reticle (Visible in BOTH Aiming & Carrying!)
+    const dropGuideMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffd573,
+      transparent: true,
+      opacity: 0.90,
+      toneMapped: false
+    });
+    const dropBeamMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffd573,
+      transparent: true,
+      opacity: 0.34,
+      toneMapped: false
+    });
+    const dropGuideRing = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.27, 40), dropGuideMaterial);
+    dropGuideRing.rotation.x = -Math.PI / 2;
+    const dropGuideCenter = new THREE.Mesh(new THREE.CircleGeometry(0.06, 20), dropGuideMaterial);
+    dropGuideCenter.rotation.x = -Math.PI / 2;
+    const dropGuideLine = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 8), dropBeamMaterial);
+    const dropGuide = new THREE.Group();
+    dropGuide.add(dropGuideRing, dropGuideCenter, dropGuideLine);
+    dropGuide.visible = false;
+    scene.add(dropGuide);
+
+    function buildDeliveryTray() {
+      tray.clear();
+      const zone = getDeliveryZone();
+      tray.position.set(zone.x, boxBounds.floorY, zone.z);
+      trayGlow.position.set(zone.x, zone.floor + 1.15, zone.z);
+
+      // Base platform
+      addBox(tray, trayMaterial, 0, 0.08, 0, zone.width, 0.16, zone.depth, true);
+
+      // Visible 3D Festive Chute Walls + Gilded Rim so physics boundary matches visuals!
+      const { rim, wallH } = zone;
+      addBox(tray, chuteWallMat, -(zone.width - rim) / 2, wallH / 2, 0, rim, wallH, zone.depth, true);
+      addBox(tray, chuteWallMat, (zone.width - rim) / 2, wallH * 0.42, 0, rim, wallH * 0.84, zone.depth, true);
+      for (const side of [-1, 1]) {
+        addBox(tray, chuteWallMat, 0, wallH * 0.42, side * (zone.depth - rim) / 2, zone.width, wallH * 0.84, rim, true);
+      }
+
+      // Top Golden Trim Rails
+      addBox(tray, trimMaterial, -(zone.width - rim) / 2, wallH + 0.025, 0, rim * 1.18, 0.05, zone.depth + 0.02, true);
+      addBox(tray, trimMaterial, (zone.width - rim) / 2, wallH * 0.84 + 0.025, 0, rim * 1.15, 0.05, zone.depth + 0.02, true);
+      for (const side of [-1, 1]) {
+        addBox(tray, trimMaterial, 0, wallH * 0.84 + 0.025, side * (zone.depth - rim) / 2, zone.width + 0.02, 0.05, rim * 1.15, true);
+      }
+
+      // Glowing Landing Target Crosshair & Arrow on Chute Cushion
+      addBox(tray, trimMaterial, 0, 0.168, -0.22, 0.09, 0.016, 0.78);
+      for (const side of [-1, 1]) {
+        const stroke = addBox(tray, trimMaterial, side * 0.155, 0.169, 0.25, 0.09, 0.016, 0.44);
+        stroke.rotation.y = -side * Math.PI / 4;
+      }
+    }
+
+    function createGift(palette, width, height, depth) {
+      const materials = giftMaterials[palette];
+      const mesh = new THREE.Group();
+      const lid = new THREE.Group();
+      const lidHeight = height * 0.23;
+      const band = Math.min(width, depth) * 0.17;
+      const bodyHeight = height - lidHeight;
+      const lidWidth = width * 1.055;
+      const lidDepth = depth * 1.055;
+
+      addBox(mesh, materials.paper, 0, -lidHeight / 2, 0, width, bodyHeight, depth, true);
+      for (const side of [-1, 1]) {
+        addBox(mesh, materials.ribbon, side * (width / 2 + 0.006), -lidHeight / 2, 0, 0.015, bodyHeight, band);
+        addBox(mesh, materials.ribbon, 0, -lidHeight / 2, side * (depth / 2 + 0.006), band, bodyHeight, 0.015);
+      }
+      lid.position.y = bodyHeight / 2;
+      mesh.add(lid);
+      addBox(lid, materials.paper, 0, 0, 0, lidWidth, lidHeight, lidDepth, true);
+      for (const side of [-1, 1]) {
+        addBox(lid, materials.ribbon, side * (lidWidth / 2 + 0.006), 0, 0, 0.015, lidHeight, band);
+        addBox(lid, materials.ribbon, 0, 0, side * (lidDepth / 2 + 0.006), band, lidHeight, 0.015);
+      }
+      addBox(lid, materials.ribbon, 0, lidHeight / 2, 0, lidWidth, 0.025, band);
+      addBox(lid, materials.ribbon, 0, lidHeight / 2, 0, band, 0.027, lidDepth);
+      addBox(lid, materials.ribbon, 0, lidHeight / 2 + 0.055, 0, band, 0.094, band);
+      for (const side of [-1, 1]) {
+        const loop = new THREE.Mesh(bowLoop, materials.ribbon);
+        loop.scale.set(width * 0.175, width * 0.09, 0.115);
+        loop.rotation.z = side * 0.46;
+        loop.position.set(side * width * 0.13, lidHeight / 2 + width * 0.11, 0);
+        lid.add(loop);
+      }
+      for (const section of [mesh, lid]) {
+        mergeGiftParts(section, materials.paper);
+        mergeGiftParts(section, materials.ribbon);
+      }
+      return { mesh, lid };
+    }
+
+    function spawnGift(index, x, y, z) {
+      const width = 0.66 + Math.random() * 0.20;
+      const height = 0.54 + Math.random() * 0.18;
+      const depth = 0.64 + Math.random() * 0.18;
+      const palette = index % GIFT_PALETTE.length;
+      const { mesh, lid } = createGift(palette, width, height, depth);
+      const yaw = (Math.random() - 0.5) * Math.PI;
+      const c = Math.cos(yaw);
+      const s = Math.sin(yaw);
+      const hx = width * 0.528;
+      const hz = depth * 0.528;
+      const gift = {
+        mesh, lid, palette, c, s, hx, hz, hy: height / 2,
+        extentX: hx * c + hz * Math.abs(s),
+        extentZ: hz * c + hx * Math.abs(s),
+        radius: Math.max(hx, hz),
+        x, y, z, vx: 0, vy: 0, vz: 0, grabbed: false
+      };
+      mesh.position.set(x, y, z);
+      mesh.rotation.y = yaw;
+      prizeGroup.add(mesh);
+      prizes.push(gift);
+      return gift;
+    }
+
+    function randomPileSpot() {
+      const zone = getDeliveryZone();
+      const minX = -boxBounds.halfW + 0.68;
+      const maxX = zone.left - 0.65;
+      const random = THREE.MathUtils.randFloat;
+      let best = { x: (minX + maxX) * 0.5, y: boxBounds.floorY + 0.5, z: 0 };
+      let bestScore = Infinity;
+      for (let attempt = 0; attempt < 18; attempt++) {
+        const x = random(minX, maxX);
+        const z = random(-boxBounds.halfD + 0.65, boxBounds.halfD - 0.65);
+        let top = boxBounds.floorY;
+        let supportDistance = 0;
+        for (const gift of prizes) {
+          const dx = Math.abs(x - gift.x), dz = Math.abs(z - gift.z);
+          if (dx < gift.extentX + 0.42 && dz < gift.extentZ + 0.42 && gift.y + gift.hy > top) {
+            top = gift.y + gift.hy;
+            supportDistance = Math.hypot(dx, dz);
+          }
+        }
+        const score = top + 0.7 * supportDistance + random(0, 1.55);
+        if (score < bestScore) {
+          best = { x, y: top + 0.46, z };
+          bestScore = score;
+        }
+      }
+      return best;
+    }
+
+    function populatePrizePile() {
+      const count = getTargetGiftCount();
+      for (let i = 0; i < count; i++) {
+        const spot = randomPileSpot();
+        spawnGift(i, spot.x, spot.y, spot.z);
+      }
+      for (let step = 0; step < 130; step++) stepPrizePhysics(1 / 60);
+    }
+
+    function recolorGift(gift, from, to) {
+      gift.mesh.traverse((part) => {
+        if (part.material === from.paper) part.material = to.paper;
+        if (part.material === from.ribbon) part.material = to.ribbon;
+      });
+    }
+
+    function selectGoldenGift(excludeGift = null) {
+      if (goldenGift) recolorGift(goldenGift, goldGiftMaterials, giftMaterials[goldenGift.palette]);
+      const zone = getDeliveryZone();
+      const reachable = prizes.filter((gift) =>
+        gift !== excludeGift &&
+        !gift.grabbed &&
+        gift.x < zone.left - 0.85 &&
+        Math.abs(gift.x) <= boxBounds.halfW - 0.68 &&
+        Math.abs(gift.z) <= boxBounds.halfD - 0.62
+      );
+      const exposed = reachable.filter((gift) => !prizes.some((other) =>
+        other !== gift && other.y > gift.y + 0.14 && Math.hypot(gift.x - other.x, gift.z - other.z) < other.radius + 0.25
+      ));
+      const pool = exposed.length ? exposed : reachable.length ? reachable : prizes;
+      // Pick randomly among the top exposed gifts so every round feels fresh!
+      const sorted = [...pool].sort((a, b) => b.y - a.y);
+      const topPool = sorted.slice(0, Math.min(8, sorted.length));
+      goldenGift = topPool.length ? topPool[Math.floor(Math.random() * topPool.length)] : null;
+      if (goldenGift) recolorGift(goldenGift, giftMaterials[goldenGift.palette], goldGiftMaterials);
+    }
+
+    function isGiftInsideTray(gift, zone) {
+      return Math.abs(gift.x - zone.x) <= zone.width / 2 - zone.rim * 0.65
+        && Math.abs(gift.z - zone.z) <= zone.depth / 2 - zone.rim * 0.65;
+    }
+
+    function doesGiftOverlapTrayRim(gift, zone) {
+      return Math.abs(gift.x - zone.x) <= zone.width / 2 + gift.extentX * 0.65
+        && Math.abs(gift.z - zone.z) <= zone.depth / 2 + gift.extentZ * 0.65;
+    }
+
+    function stepTrayDrop(gift, zone, step) {
+      const xLimit = Math.max(0.05, zone.width / 2 - zone.rim - gift.extentX);
+      const zLimit = Math.max(0.05, zone.depth / 2 - zone.rim - gift.extentZ);
+      const landingX = THREE.MathUtils.clamp(gift.x, zone.x - xLimit, zone.x + xLimit);
+      const landingZ = THREE.MathUtils.clamp(gift.z, zone.z - zLimit, zone.z + zLimit);
+      const blend = 1 - Math.exp(-16 * step);
+      gift.x = THREE.MathUtils.lerp(gift.x, landingX, blend);
+      gift.z = THREE.MathUtils.lerp(gift.z, landingZ, blend);
+      gift.vy -= 19.0 * step;
+      gift.y += gift.vy * step;
+      if (gift.y - gift.hy <= zone.floor) {
+        gift.x = landingX;
+        gift.z = landingZ;
+        gift.y = zone.floor + gift.hy;
+        beginUnwrapping(gift);
+      }
+    }
+
+    function resolveGiftContact(a, b) {
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dz = b.z - a.z;
+      let overlap = a.hy + b.hy - Math.abs(dy);
+      if (overlap <= 0 || Math.abs(dx) >= a.extentX + b.extentX || Math.abs(dz) >= a.extentZ + b.extentZ) return;
+
+      let nx = 0;
+      let ny = Math.sign(dy) || 1;
+      let nz = 0;
+      for (let axis = 0; axis < 4; axis++) {
+        const owner = axis < 2 ? a : b;
+        const ax = axis % 2 === 0 ? owner.c : owner.s;
+        const az = axis % 2 === 0 ? -owner.s : owner.c;
+        const distance = dx * ax + dz * az;
+        const aRadius = a.hx * Math.abs(ax * a.c - az * a.s) + a.hz * Math.abs(ax * a.s + az * a.c);
+        const bRadius = b.hx * Math.abs(ax * b.c - az * b.s) + b.hz * Math.abs(ax * b.s + az * b.c);
+        const penetration = aRadius + bRadius - Math.abs(distance);
+        if (penetration <= 0) return;
+        if (penetration < overlap) {
+          overlap = penetration;
+          const direction = Math.sign(distance) || 1;
+          nx = ax * direction;
+          ny = 0;
+          nz = az * direction;
+        }
+      }
+
+      // Weight vertical resolution so lower supported boxes don't sink into the floor
+      const aWeight = ny !== 0 && a.y < b.y ? 0.25 : 0.5;
+      const bWeight = 1 - aWeight;
+      a.x -= nx * overlap * aWeight;
+      a.y -= ny * overlap * aWeight;
+      a.z -= nz * overlap * aWeight;
+      b.x += nx * overlap * bWeight;
+      b.y += ny * overlap * bWeight;
+      b.z += nz * overlap * bWeight;
+
+      const normalSpeed = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny + (b.vz - a.vz) * nz;
+      if (normalSpeed >= 0) return;
+      const impulse = -0.52 * normalSpeed;
+      a.vx -= nx * impulse;
+      a.vy -= ny * impulse;
+      a.vz -= nz * impulse;
+      b.vx += nx * impulse;
+      b.vy += ny * impulse;
+      b.vz += nz * impulse;
+
+      // Tangential stacking friction prevents boxes from skating endlessly
+      if (ny !== 0) {
+        const rvx = (b.vx - a.vx) * 0.18;
+        const rvz = (b.vz - a.vz) * 0.18;
+        a.vx += rvx;
+        a.vz += rvz;
+        b.vx -= rvx;
+        b.vz -= rvz;
+      }
+    }
+
+    const clawContacts = [];
+    function addClawContact(node, x, y, radius) {
+      clawContacts.push({
+        node,
+        local: new THREE.Vector3(x, y, 0),
+        radius,
+        from: new THREE.Vector3(),
+        to: new THREE.Vector3(),
+        initialized: false
+      });
+    }
+    for (const pivot of prongPivots) {
+      for (let k = 0; k <= 7; k++) {
+        const t = k / 7;
+        addClawContact(pivot, 0.34 * t, -0.44 * t, 0.048);
+        if (k) addClawContact(pivot, 0.34 - 0.28 * t, -0.44 - 0.48 * t, 0.048);
+      }
+    }
+    addClawContact(clawHeadGroup, 0, 0.08, 0.21);
+
+    function sampleClawMotion() {
+      clawAnchorGroup.updateMatrixWorld(true);
+      for (const point of clawContacts) {
+        point.from.copy(point.to);
+        point.to.copy(point.local).applyMatrix4(point.node.matrixWorld);
+        if (!point.initialized) point.from.copy(point.to);
+        point.initialized = true;
+      }
+    }
+
+    function pushGiftsWithClaw(t, dt) {
+      // Soften lateral shove during LOWERING/CLOSING so open prongs settle around the target gift instead of kicking it away!
+      const gentleDescent = appState.phase === 'LOWERING' || appState.phase === 'CLOSING';
+      const pushScale = gentleDescent ? 0.22 : 0.85;
+      const clamp = THREE.MathUtils.clamp;
+
+      for (const point of clawContacts) {
+        const { from, to, radius } = point;
+        const mx = to.x - from.x, my = to.y - from.y, mz = to.z - from.z;
+        const x = from.x + mx * t, y = from.y + my * t, z = from.z + mz * t;
+        for (const gift of prizes) {
+          if (gift.grabbed || gift === clawState.droppingGift || (gentleDescent && gift === clawState.targetedPrize)) continue;
+          const dx = x - gift.x, dy = y - gift.y, dz = z - gift.z;
+          if (Math.abs(dx) >= gift.extentX + radius || Math.abs(dz) >= gift.extentZ + radius || Math.abs(dy) >= gift.hy + radius) continue;
+          const lx = gift.c * dx - gift.s * dz, lz = gift.s * dx + gift.c * dz;
+          let nx = clamp(lx, -gift.hx, gift.hx) - lx;
+          let ny = clamp(dy, -gift.hy, gift.hy) - dy;
+          let nz = clamp(lz, -gift.hz, gift.hz) - lz;
+          const length = Math.hypot(nx, ny, nz);
+          if (length >= radius) continue;
+          let depth = (radius - length) * pushScale;
+          if (length > 1e-6) {
+            nx /= length; ny /= length; nz /= length;
+          } else {
+            const ax = gift.hx - Math.abs(lx), ay = gift.hy - Math.abs(dy), az = gift.hz - Math.abs(lz);
+            depth += Math.min(ax, ay, az) * pushScale;
+            if (ax <= ay && ax <= az) nx = -(Math.sign(lx) || 1);
+            else if (ay <= az) ny = -(Math.sign(dy) || 1);
+            else nz = -(Math.sign(lz) || 1);
+          }
+          const wx = gift.c * nx + gift.s * nz, wz = -gift.s * nx + gift.c * nz;
+          gift.x += wx * depth; gift.y += ny * depth; gift.z += wz * depth;
+          const relative = (mx * wx + my * ny + mz * wz) / dt - (gift.vx * wx + gift.vy * ny + gift.vz * wz);
+          const impulse = clamp(relative, 0, gentleDescent ? 1.1 : 3.2);
+          gift.vx += wx * impulse; gift.vy += ny * impulse; gift.vz += wz * impulse;
+        }
+      }
+    }
+
+    function collideGiftWithChuteBox(gift, zone) {
+      // Collide exterior gifts against the actual 3D chute box (no invisible infinite Z wall!)
+      const halfCW = zone.width / 2 + gift.extentX + 0.03;
+      const halfCD = zone.depth / 2 + gift.extentZ + 0.03;
+      const dx = gift.x - zone.x;
+      const dz = gift.z - zone.z;
+      if (Math.abs(dx) >= halfCW || Math.abs(dz) >= halfCD) return;
+      if (gift.y - gift.hy > boxBounds.floorY + zone.wallH + 0.18) return;
+
+      const overlapX = halfCW - Math.abs(dx);
+      const overlapZ = halfCD - Math.abs(dz);
+      if (overlapX <= overlapZ) {
+        gift.x = zone.x - halfCW;
+        if (gift.vx > 0) gift.vx *= -0.22;
+      } else {
+        const dirZ = Math.sign(dz) || 1;
+        gift.z = zone.z + dirZ * halfCD;
+        gift.vz *= -0.22;
+      }
+    }
+
+    function stepPrizePhysics(dt, withClaw = false) {
+      const zone = getDeliveryZone();
+      const floor = boxBounds.floorY;
+      const trayDrop = clawState.validRelease ? clawState.droppingGift : null;
+      const steps = Math.ceil(dt * (withClaw ? 90 : 60));
+      const step = dt / Math.max(1, steps);
+
+      for (let frame = 0; frame < steps; frame++) {
+        for (const gift of prizes) {
+          if (gift.grabbed) continue;
+          if (gift === trayDrop) {
+            stepTrayDrop(gift, zone, step);
+            continue;
+          }
+          gift.vy -= 18.5 * step;
+          gift.vx *= Math.pow(0.93, step * 60);
+          gift.vz *= Math.pow(0.93, step * 60);
+          gift.x += gift.vx * step;
+          gift.y += gift.vy * step;
+          gift.z += gift.vz * step;
+        }
+
+        if (withClaw) pushGiftsWithClaw((frame + 1) / steps, dt);
+
+        for (let iteration = 0; iteration < 5; iteration++) {
+          for (let i = 0; i < prizes.length; i++) {
+            if (prizes[i].grabbed || prizes[i] === trayDrop) continue;
+            for (let j = i + 1; j < prizes.length; j++) {
+              if (!prizes[j].grabbed && prizes[j] !== trayDrop) resolveGiftContact(prizes[i], prizes[j]);
+            }
+          }
+
+          for (const gift of prizes) {
+            if (gift.grabbed || gift === trayDrop) continue;
+            if (gift.y - gift.hy <= floor) {
+              gift.y = floor + gift.hy;
+              if (gift.vy < 0) gift.vy *= -0.08;
+              if (iteration === 0) {
+                gift.vx *= 0.68;
+                gift.vz *= 0.68;
+              }
+            }
+
+            collideGiftWithChuteBox(gift, zone);
+
+            const minX = -boxBounds.halfW + gift.extentX + 0.06;
+            const maxX = boxBounds.halfW - gift.extentX - 0.06;
+            const maxZ = boxBounds.halfD - gift.extentZ - 0.06;
+            const x = THREE.MathUtils.clamp(gift.x, minX, maxX);
+            const z = THREE.MathUtils.clamp(gift.z, -maxZ, maxZ);
+            if (gift.x !== x) gift.vx *= -0.18;
+            if (gift.z !== z) gift.vz *= -0.18;
+            gift.x = x;
+            gift.z = z;
+          }
+        }
+      }
+
+      for (const gift of prizes) {
+        if (gift.grabbed) continue;
+        gift.mesh.position.set(gift.x, gift.y, gift.z);
+      }
+    }
+
+    /* ==========================================================
+       6. CAMERA FRAMING (DRAG-ORBIT DISABLED FOR BIG-SCREEN TOUCH)
+       ========================================================== */
+    const cameraControl = {
+      pointerId: null,
+      lastX: 0,
+      lastY: 0,
+      yawOffset: 0,
+      pitchOffset: 0,
+      baseZ: 12.2,
+      baseY: 2.15
+    };
+
+    // Prevent accidental right-click / long-press menus on touchscreens
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    function updateViewportLayout() {
+      const rect = kioskFrame.getBoundingClientRect();
+      const w = Math.max(100, rect.width);
+      const h = Math.max(100, rect.height);
+      const aspect = w / h;
+
+      renderer.setSize(w, h, false);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      confettiCanvas.width = Math.round(w * dpr);
+      confettiCanvas.height = Math.round(h * dpr);
+      confettiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      confettiLogicalW = w;
+      confettiLogicalH = h;
+      camera.aspect = aspect;
+
+      const shouldBeVertical = aspect < 0.92;
+      const layoutChanged = shouldBeVertical !== boxBounds.isVertical;
+      const previousFloor = boxBounds.floorY;
+      const previousWidth = boxBounds.halfW;
+
+      if (shouldBeVertical) {
+        boxBounds.isVertical = true;
+        boxBounds.halfW = 3.35;
+        boxBounds.halfD = 2.15;
+        boxBounds.floorY = -4.9;
+        boxBounds.ceilY = 5.2;
+        // Elevated restY so claw cleanly clears stacked gifts!
+        clawState.restY = boxBounds.floorY + 5.15;
+        camera.fov = 44;
+        cameraControl.baseZ = Math.max(17.6, 9.15 / aspect);
+        cameraControl.baseY = 2.65;
+      } else {
+        boxBounds.isVertical = false;
+        boxBounds.halfW = Math.max(5.35, Math.min(8.25, Math.round(aspect * 3.55 * 4) / 4));
+        boxBounds.halfD = 2.35;
+        boxBounds.floorY = -3.45;
+        boxBounds.ceilY = 4.55;
+        clawState.restY = boxBounds.floorY + 4.65;
+        camera.fov = 39;
+        const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
+        const targetFitZ = Math.max(12.6, boxBounds.halfD + (boxBounds.halfW + 0.25) / (aspect * Math.tan(halfFov)));
+        cameraControl.baseZ = Math.min(20.2, targetFitZ);
+        cameraControl.baseY = 2.15;
+      }
+
+      camera.updateProjectionMatrix();
+
+      if (layoutChanged || previousWidth !== boxBounds.halfW || boxGroup.children.length === 0) {
+        for (const point of clawContacts) point.initialized = false;
+        buildWorkshopBox();
+        buildDeliveryTray();
+        if (prizes.length === 0) {
+          populatePrizePile();
+        } else {
+          const zone = getDeliveryZone();
+          const deltaY = boxBounds.floorY - previousFloor;
+          for (const gift of prizes) {
+            if (gift === clawState.openingGift || (gift === clawState.droppingGift && clawState.validRelease)) {
+              gift.x = zone.x;
+              gift.z = zone.z;
+            } else if (!gift.grabbed) {
+              gift.x = THREE.MathUtils.clamp(gift.x, -boxBounds.halfW + gift.extentX + 0.06, zone.left - gift.extentX - 0.08);
+              gift.z = THREE.MathUtils.clamp(gift.z, -boxBounds.halfD + gift.extentZ + 0.06, boxBounds.halfD - gift.extentZ - 0.06);
+            }
+            gift.y += deltaY;
+            gift.mesh.position.set(gift.x, gift.y, gift.z);
+          }
+          clawState.targetY += deltaY;
+          if (['IDLE', 'ENDED'].includes(appState.phase)) {
+            clawState.y = clawState.restY;
+          } else {
+            clawState.y += deltaY;
+            const maxH = Math.min(clawState.restY + 1.25, boxBounds.ceilY - 1.48);
+            clawState.y = Math.min(clawState.y, maxH);
+          }
+        }
+        clawState.x = THREE.MathUtils.clamp(clawState.x, -boxBounds.halfW + 0.65, boxBounds.halfW - 0.65);
+        clawState.z = THREE.MathUtils.clamp(clawState.z, -boxBounds.halfD + 0.60, boxBounds.halfD - 0.60);
+      }
+
+      if (!rewardCard.hidden && visibleCardIndex >= 0) {
+        const [word, , symbol, ink] = VOCABULARY[visibleCardIndex];
+        paintCard(word, symbol, ink);
+      }
+    }
+
+    /* ==========================================================
+       7. GAMEPLAY FLOW, TARGET LOCKING & ROUND MANAGEMENT
+       ========================================================== */
+    const gameInstruction = document.getElementById('game-instruction');
+    const actionButton = document.getElementById('btn-game-action');
+    const movementButtons = [...document.querySelectorAll('[data-dir]')];
+    const timerSecondsText = document.getElementById('timer-seconds-text');
+    const timerBarFill = document.getElementById('timer-bar-fill');
+    const deliveredCount = document.getElementById('delivered-count');
+    const prizeNotice = document.getElementById('prize-notice');
+    const prizeTally = document.getElementById('prize-tally');
+    const prizeBadge = document.getElementById('prize-badge');
+    const idleAttract = document.getElementById('idle-attract');
+    const wordSpotlight = document.getElementById('word-spotlight');
+    const spotlightCard = document.getElementById('spotlight-card');
+    const spotlightArt = document.getElementById('spotlight-art');
+    const spotlightBadge = document.getElementById('spotlight-badge');
+    const spotlightWord = document.getElementById('spotlight-word');
+    const spotlightZh = document.getElementById('spotlight-zh');
+    const redemptionTicket = document.getElementById('redemption-ticket');
+    const ticketCodeEl = document.getElementById('ticket-code');
+    const ticketMetaEl = document.getElementById('ticket-meta');
+    const summaryReplayBtn = document.getElementById('btn-summary-replay');
+    const pauseAutoBtn = document.getElementById('btn-pause-auto');
+    let prizeBannerTimeout = null;
+    let spotlightTimeout = null;
+    let autoResetInterval = null;
+    let autoResetSeconds = 15;
+    let autoResetPaused = false;
+
+    const stages = {
+      IDLE: [`點擊下方「開始遊戲」展開 ${kioskConfig.roundSeconds} 秒挑戰！`, '開始遊戲'],
+      PLAYING: ['移動光束鎖定禮物，對準後按「夾取」', '夾取 GRAB'],
+      LOWERING: ['爪子正在下降對準禮物…', '下降中…'],
+      CLOSING: ['爪子合攏抓取中！', '抓取中…'],
+      LIFTING: ['爪子正在升起…', '升起中…'],
+      CARRYING: ['將落點圓圈移進右側投遞口，亮綠燈後按「放下」', '放下 DROP'],
+      DROPPING: ['禮物正在落下…', '投遞中…'],
+      OPENING: ['太棒了！禮物正在拆開…', '拆禮中…'],
+      REVEALING: ['✨ 金色禮物加成！第 2 張單字卡即將揭曉…', '翻卡中…'],
+      ENDED: ['時間到！請查看成果或換下一位同學', '下一位開始']
+    };
+
+    function pauseClock(now = performance.now()) {
+      if (appState.deadline !== null && appState.clockPausedAt === null) {
+        appState.clockPausedAt = now;
+      }
+    }
+
+    function resumeClock(now = performance.now()) {
+      if (appState.deadline !== null && appState.clockPausedAt !== null) {
+        appState.deadline += (now - appState.clockPausedAt);
+        appState.clockPausedAt = null;
+      }
+    }
+
+    function hideWordSpotlight() {
+      clearTimeout(spotlightTimeout);
+      spotlightTimeout = null;
+      if (!wordSpotlight.hidden) {
+        wordSpotlight.hidden = true;
+        resumeClock();
+      }
+    }
+
+    function showWordSpotlight(index, goldStep, newLinesCount) {
+      const [word, translation, symbol, ink] = VOCABULARY[index];
+      spotlightCard.style.setProperty('--spot-ink', ink);
+      spotlightWord.textContent = word;
+      spotlightZh.textContent = translation;
+      if (newLinesCount > 0) {
+        spotlightBadge.hidden = false;
+        spotlightBadge.textContent = `🎉 BINGO 連線！獲得扭蛋 ${newLinesCount} 次！`;
+      } else if (goldStep > 0) {
+        spotlightBadge.hidden = false;
+        spotlightBadge.textContent = `✨ 金色禮物 · 第 ${goldStep} / 2 張`;
+      } else {
+        spotlightBadge.hidden = true;
+      }
+      paintCardToCanvas(spotlightArt, word, symbol, ink);
+      wordSpotlight.hidden = false;
+      pauseClock();
+      speakEnglishWord(word);
+      clearTimeout(spotlightTimeout);
+      spotlightTimeout = setTimeout(hideWordSpotlight, 2100);
+    }
+
+    wordSpotlight.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      hideWordSpotlight();
+    });
+
+    function clearAutoReset() {
+      clearInterval(autoResetInterval);
+      autoResetInterval = null;
+      autoResetPaused = false;
+      pauseAutoBtn.textContent = '⏸ 暫停倒數';
+    }
+
+    function returnToIdleScreen() {
+      clearAutoReset();
+      hideWordSpotlight();
+      if (kioskConfig.boardMode === 'per-round') resetFreshRoundBoard();
+      roundSummary.hidden = true;
+      prizeNotice.hidden = true;
+      prizeBadge.hidden = true;
+      hideCard();
+      appState.delivered = 0;
+      deliveredCount.textContent = '0';
+      appState.timer = kioskConfig.roundSeconds;
+      appState.lastTickSec = kioskConfig.roundSeconds;
+      timerBarFill.style.transform = 'scaleX(1)';
+      showRoundTime(kioskConfig.roundSeconds);
+      selectGoldenGift();
+      stages.IDLE[0] = `點擊下方「開始遊戲」展開 ${kioskConfig.roundSeconds} 秒挑戰！`;
+      setPhase('IDLE');
+    }
+
+    function startAutoResetCountdown() {
+      clearAutoReset();
+      autoResetSeconds = 15;
+      summaryReplayBtn.textContent = `🎁 下一位同學開始 (${autoResetSeconds}s)`;
+      autoResetInterval = setInterval(() => {
+        if (autoResetPaused || appState.phase !== 'ENDED') return;
+        autoResetSeconds--;
+        if (autoResetSeconds <= 0) {
+          returnToIdleScreen();
+        } else {
+          summaryReplayBtn.textContent = `🎁 下一位同學開始 (${autoResetSeconds}s)`;
+        }
+      }, 1000);
+    }
+
+    pauseAutoBtn.addEventListener('click', () => {
+      autoResetPaused = !autoResetPaused;
+      pauseAutoBtn.textContent = autoResetPaused ? '▶ 繼續倒數' : '⏸ 暫停倒數';
+      summaryReplayBtn.textContent = autoResetPaused
+        ? '🎁 下一位同學開始'
+        : `🎁 下一位同學開始 (${autoResetSeconds}s)`;
+    });
+
+    function setPhase(phase, hint = stages[phase][0]) {
+      appState.phase = phase;
+      gameInstruction.textContent = hint;
+      actionButton.textContent = stages[phase][1];
+      actionButton.dataset.phase = phase;
+      idleAttract.hidden = phase !== 'IDLE';
+      const canMove = phase === 'PLAYING' || phase === 'CARRYING';
+      actionButton.disabled = !canMove && phase !== 'IDLE' && phase !== 'ENDED';
+      for (const button of movementButtons) button.disabled = !canMove;
+      if (!canMove) {
+        pointerDirections.clear();
+        syncMovement();
+      }
+    }
+
+    function showRoundTime(seconds) {
+      timerSecondsText.textContent = seconds;
+      const timerStat = document.getElementById('timer-stat');
+      timerStat.classList.toggle('countdown', seconds >= 6 && seconds <= 10);
+      timerStat.classList.toggle('urgent', seconds >= 1 && seconds <= 5);
+      timerStat.classList.toggle('expired', seconds === 0);
+    }
+
+    function startGameSession() {
+      if (appState.phase !== 'IDLE' && appState.phase !== 'ENDED') return;
+      webglCanvas.focus({ preventScroll: true });
+      clearAutoReset();
+      hideWordSpotlight();
+
+      // Start every round with a completely fresh board, seen icons, and golden gift
+      if (kioskConfig.boardMode === 'per-round') {
+        resetFreshRoundBoard();
+      }
+      selectGoldenGift();
+      hideCard();
+      roundWords.clear();
+      roundSummary.hidden = true;
+      clearTimeout(prizeBannerTimeout);
+      prizeNotice.hidden = true;
+      prizeTally.hidden = true;
+      prizeBadge.hidden = true;
+
+      appState.delivered = 0;
+      appState.cardsEarnedThisRound = 0;
+      appState.prizeSets = 0;
+      appState.bingoLinesThisRound = 0;
+      deliveredCount.textContent = '0';
+      const roundSec = kioskConfig.roundSeconds;
+      appState.timer = roundSec;
+      appState.lastTickSec = roundSec;
+      appState.clockPausedAt = null;
+      appState.deadline = performance.now() + roundSec * 1000;
+      timerBarFill.style.transform = 'scaleX(1)';
+      showRoundTime(roundSec);
+
+      clawState.x = -0.8;
+      clawState.z = 0;
+      clawState.vx = 0;
+      clawState.vz = 0;
+      clawState.swayAngleX = 0;
+      clawState.swayAngleZ = 0;
+      clawState.y = clawState.restY;
+      clawState.targetProngOpen = 0.36;
+      sound.playStartChime();
+      setPhase('PLAYING');
+    }
+
+    idleAttract.addEventListener('click', startGameSession);
+
+    function updateRoundClock(now) {
+      if (appState.deadline === null) return;
+      if (appState.clockPausedAt !== null) return;
+      const roundSec = kioskConfig.roundSeconds;
+      appState.timer = Math.max(0, Math.min(roundSec, (appState.deadline - now) / 1000));
+      timerBarFill.style.transform = `scaleX(${(appState.timer / roundSec).toFixed(4)})`;
+
+      const seconds = Math.ceil(appState.timer);
+      if (seconds !== appState.lastTickSec) {
+        appState.lastTickSec = seconds;
+        showRoundTime(seconds);
+        if (seconds > 0 && seconds <= 5) sound.playTick(true);
+        else if (seconds > 5 && seconds <= 10) sound.playTick(false);
+      }
+      if (seconds > 0 || appState.phase === 'OPENING' || appState.phase === 'REVEALING') return;
+      if (appState.phase === 'DROPPING' && clawState.validRelease) return;
+      endRound();
+    }
+
+    function generateTicketCode() {
+      const digits = String(Math.floor(1000 + Math.random() * 9000));
+      return `XMAS-${digits}`;
+    }
+
+    function endRound() {
+      for (const gift of [clawState.capturedPrize, clawState.droppingGift]) {
+        if (!gift) continue;
+        gift.grabbed = false;
+        gift.vx = gift.vy = gift.vz = 0;
+      }
+      clawState.capturedPrize = null;
+      clawState.droppingGift = null;
+      clawState.targetedPrize = null;
+      clawState.validRelease = false;
+      clawState.targetProngOpen = 0.34;
+      appState.deadline = null;
+      appState.clockPausedAt = null;
+      appState.timer = 0;
+      timerBarFill.style.transform = 'scaleX(0)';
+      clearMovement();
+      sound.setMotorActive(false);
+      clearTimeout(prizeBannerTimeout);
+      hideWordSpotlight();
+      prizeNotice.hidden = true;
+      showRoundTime(0);
+      showRoundSummary();
+      setPhase('ENDED', `時間到！本局投遞 ${appState.delivered} 份禮物，獲得 ${appState.cardsEarnedThisRound} 張單字卡`);
+      startAutoResetCountdown();
+    }
+
+    function showPrizeCelebration(lineNames = []) {
+      prizeBadge.hidden = false;
+      prizeBadge.textContent = `🎁 可扭蛋 × ${appState.prizeSets}`;
+      document.getElementById('prize-notice-text').textContent = lineNames.length > 1
+        ? `🎉 DOUBLE BINGO！同時連成 ${lineNames.length} 條線（${lineNames.join('、')}）！請至教務處扭扭蛋 ${lineNames.length} 次`
+        : `🎉 BINGO！${lineNames[0] || ''}連成一線！請至教務處扭扭蛋一次`;
+      prizeNotice.hidden = false;
+      prizeTally.hidden = appState.prizeSets < 2;
+      prizeTally.textContent = `本局累計獲得 ${appState.prizeSets} 次扭蛋機會！`;
+      sound.playPrizeJackpot();
+      clearTimeout(prizeBannerTimeout);
+      prizeBannerTimeout = setTimeout(() => {
+        prizeNotice.hidden = true;
+      }, 4200);
+    }
+
+    prizeNotice.addEventListener('click', () => {
+      prizeNotice.hidden = true;
+    });
+
+    let justBingoCells = new Set();
+
+    function awardCard(goldStep = 0) {
+      const boardReset = resetBingoIfFull();
+      const cardIndex = drawCard();
+      appState.cardsEarnedThisRound++;
+      roundWords.set(cardIndex, (roundWords.get(cardIndex) || 0) + 1);
+      cardEverSeen[cardIndex] = true;
+
+      const { isNew, newLines } = collectBingoCell(cardIndex);
+      saveCollection();
+
+      justBingoCells = new Set(newLines.flatMap((lineIndex) => BINGO_LINES[lineIndex].cells));
+      showCard(cardIndex, { isNew, newLines, boardReset }, goldStep);
+
+      if (newLines.length) {
+        appState.prizeSets += newLines.length;
+        appState.bingoLinesThisRound += newLines.length;
+        showPrizeCelebration(newLines.map((lineIndex) => BINGO_LINES[lineIndex].name));
+      }
+
+      // Auto-speak the English word without popping up an overlay over the 3D claw stage
+      speakEnglishWord(VOCABULARY[cardIndex][0]);
+    }
+
+    function completeDelivery(gift) {
+      const isGolden = gift === goldenGift;
+      appState.delivered++;
+      deliveredCount.textContent = appState.delivered;
+      awardCard(isGolden ? 1 : 0);
+
+      clawState.openingGift = null;
+      clawState.validRelease = false;
+      prizeGroup.remove(gift.mesh);
+      gift.mesh.traverse((part) => { if (part.isMesh) part.geometry.dispose(); });
+      const idx = prizes.indexOf(gift);
+      if (idx !== -1) prizes.splice(idx, 1);
+
+      // Spawn replacement gift at a scattered valid pile spot instead of stacking a single corner tower!
+      const spot = randomPileSpot();
+      const newGift = spawnGift(Math.floor(Math.random() * GIFT_PALETTE.length), spot.x, boxBounds.ceilY - 1.15, spot.z);
+
+      if (isGolden) {
+        goldenGift = null;
+        selectGoldenGift(newGift);
+        clawState.phaseTimer = 0;
+        setPhase('REVEALING');
+      } else {
+        finishDelivery();
+      }
+    }
+
+    function finishDelivery() {
+      if (appState.timer <= 0) endRound();
+      else setPhase('PLAYING', '投遞成功！繼續鎖定下一份禮物吧');
+    }
+
+    function findTargetGiftUnderClaw(cx, cz) {
+      let best = null;
+      let bestScore = -Infinity;
+      for (const gift of prizes) {
+        if (gift.grabbed || gift === clawState.droppingGift) continue;
+        if (gift.y > clawState.y - 0.25) continue;
+        const dist = Math.hypot(gift.x - cx, gift.z - cz);
+        if (dist > gift.radius + 0.30) continue;
+        const score = gift.y - dist * 0.55 + (gift === goldenGift ? 0.14 : 0);
+        if (score > bestScore) {
+          bestScore = score;
+          best = gift;
+        }
+      }
+      return best;
+    }
+
+    function triggerGrabSequence() {
+      if (appState.phase === 'CARRYING') {
+        releaseGift();
+        return;
+      }
+      if (appState.phase !== 'PLAYING') return;
+
+      sound.setMotorActive(false);
+      sound.playGrabTrigger();
+      clawState.targetProngOpen = 0.94;
+      clawState.gripEvaluated = false;
+      clawState.phaseTimer = 0;
+
+      const targetGift = findTargetGiftUnderClaw(clawState.x, clawState.z);
+      clawState.targetedPrize = targetGift;
+
+      const zone = getDeliveryZone();
+      const desiredY = targetGift
+        ? targetGift.y + 0.62
+        : surfaceBelow(clawState.x, clawState.z, zone) + 0.90;
+
+      // Never move upward during LOWERING even if player manually lowered the claw first!
+      clawState.targetY = Math.min(clawState.y, Math.max(boxBounds.floorY + 0.82, desiredY));
+      setPhase('LOWERING');
+    }
+
+    function evaluateAndCapturePrize() {
+      const gripY = clawState.y - 0.62;
+      let bestGift = null;
+      let bestScore = Infinity;
+      for (const gift of prizes) {
+        if (gift.grabbed) continue;
+        const horizontal = Math.hypot(gift.x - clawState.x, gift.z - clawState.z);
+        const vertical = Math.abs(gift.y - gripY);
+        if (horizontal > gift.radius + 0.35 || vertical > 0.86) continue;
+        const score = horizontal * 1.35 + vertical * 0.62 - (gift === clawState.targetedPrize ? 0.12 : 0);
+        if (score < bestScore) {
+          bestGift = gift;
+          bestScore = score;
+        }
+      }
+      if (bestGift) bestGift.grabbed = true;
+      clawState.capturedPrize = bestGift;
+      clawState.targetedPrize = null;
+      clawState.targetProngOpen = bestGift ? 0.36 : 0.05;
+      sound.playClawClamp(Boolean(bestGift));
+    }
+
+    function releaseGift() {
+      const gift = clawState.capturedPrize;
+      if (!gift) return;
+      const zone = getDeliveryZone();
+      const ready = isGiftInsideTray(gift, zone);
+
+      // Only warn when gift is straddling the actual 3D tray rim (checks BOTH X and Z!)
+      if (!ready && doesGiftOverlapTrayRim(gift, zone)) {
+        sound.playNudgeWarn();
+        gameInstruction.textContent = '禮物壓在投遞口邊緣！再往盤內移一點，亮綠燈即可放下';
+        return;
+      }
+
+      clawState.validRelease = ready;
+      clawState.capturedPrize = null;
+      clawState.droppingGift = gift;
+      clawState.phaseTimer = 0;
+      clawState.targetProngOpen = 0.95;
+      gift.grabbed = false;
+      gift.vx = 0;
+      gift.vy = 0;
+      gift.vz = 0;
+      sound.playGrabTrigger();
+      setPhase('DROPPING');
+    }
+
+    function beginUnwrapping(gift) {
+      if (appState.phase !== 'DROPPING' || gift !== clawState.droppingGift) return;
+      gift.grabbed = true;
+      gift.mesh.position.set(gift.x, gift.y, gift.z);
+      clawState.droppingGift = null;
+      clawState.openingGift = gift;
+      clawState.phaseTimer = 0;
+      clawState.targetProngOpen = 0.42;
+      setPhase('OPENING');
+      launchConfetti(gift);
+      sound.playWinFanfare();
+    }
+
+    function surfaceBelow(x, z, zone, padding = 0, excluded = null) {
+      let surface = boxBounds.floorY;
+      if (Math.abs(x - zone.x) <= zone.width / 2 + padding && Math.abs(z - zone.z) <= zone.depth / 2 + padding) {
+        surface = zone.floor;
+      }
+      for (const box of prizes) {
+        if (box === excluded || box.grabbed) continue;
+        const dx = x - box.x;
+        const dz = z - box.z;
+        const localX = dx * box.c - dz * box.s;
+        const localZ = dx * box.s + dz * box.c;
+        if (Math.abs(localX) <= box.hx + padding && Math.abs(localZ) <= box.hz + padding) {
+          surface = Math.max(surface, box.y + box.hy + 0.035);
+        }
+      }
+      return surface;
+    }
+
+    function adjustClawHeight(distance) {
+      const { x, y, z, capturedPrize: gift } = clawState;
+      const maxHeight = Math.min(clawState.restY + 1.25, boxBounds.ceilY - 1.48);
+      if (distance > 0) {
+        clawState.y = Math.min(y + distance, maxHeight);
+      } else if (distance < 0) {
+        const clearance = 1.04;
+        const padding = gift ? Math.max(gift.extentX, gift.extentZ) : 0.10;
+        const minHeight = surfaceBelow(x, z, getDeliveryZone(), padding, gift) + clearance;
+        clawState.y = Math.max(y + distance, Math.min(y, minHeight));
+      }
+    }
+
+    const gripWorldPos = new THREE.Vector3();
+    const tempProjVec = new THREE.Vector3();
+
+    function updateClawAndGameplay(dt) {
+      const moveSpeed = 3.85;
+      const limitX = boxBounds.halfW - 0.62;
+      const limitZ = boxBounds.halfD - 0.58;
+      const prevVx = clawState.vx;
+      const prevVz = clawState.vz;
+      const carrying = appState.phase === 'CARRYING';
+      const aiming = appState.phase === 'PLAYING';
+
+      if (aiming || carrying) {
+        const ix = THREE.MathUtils.clamp(appState.input.x, -1, 1);
+        const iz = THREE.MathUtils.clamp(appState.input.z, -1, 1);
+        const speed = carrying ? moveSpeed * 0.88 : moveSpeed;
+
+        clawState.vx = THREE.MathUtils.lerp(clawState.vx, ix * speed * Math.max(1, boxBounds.halfW / 5.35), Math.min(1, dt * 12));
+        clawState.vz = THREE.MathUtils.lerp(clawState.vz, iz * speed, Math.min(1, dt * 12));
+        const nextX = clawState.x + clawState.vx * dt;
+        const nextZ = clawState.z + clawState.vz * dt;
+        clawState.x = THREE.MathUtils.clamp(nextX, -limitX, limitX);
+        clawState.z = THREE.MathUtils.clamp(nextZ, -limitZ, limitZ);
+        if (clawState.x !== nextX) clawState.vx = 0;
+        if (clawState.z !== nextZ) clawState.vz = 0;
+
+        const iy = appState.input.y;
+        adjustClawHeight(iy * 2.55 * dt);
+        sound.setMotorActive(Math.hypot(ix, iy, iz) > 0.1, 1.0);
+      } else {
+        clawState.vx = THREE.MathUtils.lerp(clawState.vx, 0, Math.min(1, dt * 9));
+        clawState.vz = THREE.MathUtils.lerp(clawState.vz, 0, Math.min(1, dt * 9));
+        if (appState.phase === 'IDLE') {
+          const t = performance.now() * 0.00055;
+          const attractX = -0.9 + Math.sin(t) * Math.min(2.2, boxBounds.halfW * 0.36);
+          const attractZ = Math.cos(t * 0.72) * 0.85;
+          clawState.x = THREE.MathUtils.lerp(clawState.x, attractX, dt * 1.6);
+          clawState.z = THREE.MathUtils.lerp(clawState.z, attractZ, dt * 1.6);
+          clawState.y = THREE.MathUtils.lerp(clawState.y, clawState.restY, dt * 3.2);
+        } else if (appState.phase === 'ENDED') {
+          clawState.x = THREE.MathUtils.lerp(clawState.x, -0.8, dt * 1.6);
+          clawState.z = THREE.MathUtils.lerp(clawState.z, 0, dt * 1.6);
+          clawState.y = THREE.MathUtils.lerp(clawState.y, clawState.restY, dt * 3.2);
+        }
+      }
+
+      if (appState.phase === 'LOWERING') {
+        sound.setMotorActive(true, 0.78);
+        const gap = clawState.targetY - clawState.y;
+        const step = 4.2 * dt;
+        if (Math.abs(gap) <= step) {
+          clawState.y = clawState.targetY;
+          clawState.targetProngOpen = 0.24;
+          clawState.phaseTimer = 0;
+          sound.setMotorActive(false);
+          setPhase('CLOSING');
+        } else {
+          clawState.y += Math.sign(gap) * step;
+        }
+      } else if (appState.phase === 'CLOSING') {
+        clawState.phaseTimer += dt;
+        // Clamp prize once prongs have visibly closed around the gift!
+        if (!clawState.gripEvaluated && clawState.phaseTimer >= 0.21) {
+          clawState.gripEvaluated = true;
+          evaluateAndCapturePrize();
+        }
+        if (clawState.phaseTimer >= 0.45) {
+          setPhase('LIFTING');
+        }
+      } else if (appState.phase === 'LIFTING') {
+        sound.setMotorActive(true, 0.94);
+        clawState.y += 3.5 * dt;
+        if (clawState.y >= clawState.restY) {
+          clawState.y = clawState.restY;
+          sound.setMotorActive(false);
+          if (clawState.capturedPrize) {
+            setPhase('CARRYING');
+          } else {
+            sound.playMissSound();
+            setPhase('PLAYING', '差一點點！讓綠色瞄準圈鎖定禮物再按夾取');
+          }
+        }
+      } else if (appState.phase === 'DROPPING') {
+        clawState.phaseTimer += dt;
+        const dg = clawState.droppingGift;
+        // If validRelease is true, allow full fall into tray (safety timeout 3.0s).
+        // If dropped back onto pile, recover snappily as soon as gift settles!
+        const nonTraySettled = !clawState.validRelease && (
+          clawState.phaseTimer > 0.85 ||
+          (clawState.phaseTimer > 0.34 && (!dg || Math.abs(dg.vy) < 0.45))
+        );
+        if (nonTraySettled || clawState.phaseTimer > 3.0) {
+          clawState.droppingGift = null;
+          clawState.validRelease = false;
+          if (appState.timer <= 0) endRound();
+          else setPhase('PLAYING', '禮物放回機台了，重新瞄準再夾一次！');
+        }
+      } else if (appState.phase === 'OPENING') {
+        clawState.phaseTimer += dt;
+        const gift = clawState.openingGift;
+        const progress = Math.min(1, clawState.phaseTimer / 0.78);
+        const lift = 1 - Math.pow(1 - progress, 3);
+        gift.lid.position.y = gift.hy * 0.77 + lift * 1.45;
+        gift.lid.position.x = progress * 0.54;
+        gift.lid.rotation.z = -progress * 0.96;
+        gift.lid.rotation.x = -progress * 0.68;
+        gift.mesh.scale.setScalar(1 + Math.sin(progress * Math.PI) * 0.13);
+        if (progress === 1) completeDelivery(gift);
+      } else if (appState.phase === 'REVEALING') {
+        clawState.phaseTimer += dt;
+        if (clawState.phaseTimer >= 0.95) {
+          awardCard(2);
+          sound.playBonusReveal();
+          finishDelivery();
+        }
+      }
+
+      // Pendulum Sway Physics
+      const ax = (clawState.vx - prevVx) / Math.max(dt, 0.008);
+      const az = (clawState.vz - prevVz) / Math.max(dt, 0.008);
+      const springK = 27.0;
+      const swayDamp = 4.8;
+      clawState.swayVelX += (-springK * clawState.swayAngleX - swayDamp * clawState.swayVelX + ax * 0.020) * dt;
+      clawState.swayVelZ += (-springK * clawState.swayAngleZ - swayDamp * clawState.swayVelZ - az * 0.020) * dt;
+      clawState.swayAngleX = THREE.MathUtils.clamp(clawState.swayAngleX + clawState.swayVelX * dt, -0.24, 0.24);
+      clawState.swayAngleZ = THREE.MathUtils.clamp(clawState.swayAngleZ + clawState.swayVelZ * dt, -0.24, 0.24);
+
+      clawState.prongOpen = THREE.MathUtils.lerp(clawState.prongOpen, clawState.targetProngOpen, Math.min(1, dt * 11));
+      const prongAngle = -0.18 + clawState.prongOpen * 0.72;
+      for (let i = 0; i < prongPivots.length; i++) {
+        prongPivots[i].rotation.z = prongAngle;
+      }
+
+      clawAnchorGroup.position.set(clawState.x, boxBounds.ceilY - 0.12, clawState.z);
+      if (clawState.gantryBridge) clawState.gantryBridge.position.z = clawState.z;
+      clawSwayPivot.rotation.z = clawState.swayAngleX;
+      clawSwayPivot.rotation.x = clawState.swayAngleZ;
+
+      const dropDistance = Math.max(0.45, (boxBounds.ceilY - 0.12) - clawState.y);
+      clawHeadGroup.position.set(0, -dropDistance, 0);
+
+      const shaftTopOffset = 1.08;
+      const cableLen = Math.max(0.08, dropDistance - shaftTopOffset);
+      cableMesh.scale.set(1, cableLen, 1);
+      cableMesh.position.set(0, -cableLen * 0.5, 0);
+
+      clawHeadGroup.updateWorldMatrix(true, false);
+
+      if (clawState.capturedPrize) {
+        gripWorldPos.set(0, -0.62, 0);
+        clawHeadGroup.localToWorld(gripWorldPos);
+        const p = clawState.capturedPrize;
+        p.x = THREE.MathUtils.lerp(p.x, gripWorldPos.x, Math.min(1, dt * 18));
+        p.y = THREE.MathUtils.lerp(p.y, gripWorldPos.y, Math.min(1, dt * 18));
+        p.z = THREE.MathUtils.lerp(p.z, gripWorldPos.z, Math.min(1, dt * 18));
+        p.mesh.position.set(p.x, p.y, p.z);
+      }
+    }
+
+    let dropWasReady = false;
+
+    function updateDeliveryIndicator(now) {
+      const zone = getDeliveryZone();
+      const gift = appState.phase === 'CARRYING' ? clawState.capturedPrize : null;
+      const ready = gift !== null && isGiftInsideTray(gift, zone);
+      const aiming = appState.phase === 'PLAYING';
+
+      dropGuide.visible = aiming || gift !== null;
+      dropGuideLine.visible = aiming || gift !== null;
+
+      if (aiming) {
+        const { x, z } = clawState;
+        const lockedGift = findTargetGiftUnderClaw(x, z);
+        const surf = surfaceBelow(x, z, zone);
+        dropGuide.position.set(x, surf + 0.03, z);
+        const beamH = Math.max(0, (clawState.y - 0.65) - dropGuide.position.y);
+        dropGuideLine.scale.y = beamH;
+        dropGuideLine.position.y = beamH * 0.5;
+
+        const isGoldLock = lockedGift && lockedGift === goldenGift;
+        const guideHex = isGoldLock ? 0xffe46b : lockedGift ? 0xa8ff4c : 0xffcf79;
+        dropGuideMaterial.color.setHex(guideHex);
+        dropBeamMaterial.color.setHex(guideHex);
+        clawBeaconMat.color.setHex(guideHex);
+        clawBeaconMat.emissive.setHex(guideHex);
+
+        // Target lock ring directly around the locked gift's top
+        targetHighlightRing.visible = Boolean(lockedGift);
+        if (lockedGift) {
+          targetHighlightRing.position.set(lockedGift.x, lockedGift.y + lockedGift.hy + 0.025, lockedGift.z);
+          const pulse = 1 + 0.06 * Math.sin(now * 0.008);
+          targetHighlightRing.scale.setScalar(pulse);
+          targetHighlightRing.material.color.setHex(isGoldLock ? 0xffe46b : 0xbaff59);
+        }
+
+        targetLockPill.hidden = false;
+        targetLockPill.classList.toggle('locked', Boolean(lockedGift) && !isGoldLock);
+        targetLockPill.classList.toggle('gold-locked', Boolean(isGoldLock));
+        targetLockPill.textContent = isGoldLock
+          ? '🌟 已鎖定金色禮物！按空白鍵夾取'
+          : lockedGift
+            ? '✅ 已鎖定禮物！按空白鍵夾取'
+            : '🎯 移動光束對準禮物';
+      } else {
+        targetHighlightRing.visible = false;
+        targetLockPill.hidden = true;
+      }
+
+      if (gift) {
+        // Respect actual surface below (including gift pile!) so beam never stabs underground through boxes
+        const surf = surfaceBelow(gift.x, gift.z, zone, 0, gift);
+        dropGuide.position.set(gift.x, surf + 0.03, gift.z);
+        const height = Math.max(0, gift.y - gift.hy - dropGuide.position.y);
+        dropGuideLine.scale.y = height;
+        dropGuideLine.position.y = height / 2;
+        const carryHex = ready ? 0xb8ff47 : 0xffcf79;
+        dropGuideMaterial.color.setHex(carryHex);
+        dropBeamMaterial.color.setHex(carryHex);
+        clawBeaconMat.color.setHex(carryHex);
+        clawBeaconMat.emissive.setHex(carryHex);
+      }
+
+      actionButton.toggleAttribute('data-drop-ready', ready);
+      trayLabel.classList.toggle('ready', ready);
+      if (ready && !dropWasReady) {
+        gameInstruction.textContent = '✅ 已對準投遞口！快按空白鍵或「放下」';
+        sound.playDropReady();
+      } else if (!ready && dropWasReady && gift) {
+        gameInstruction.textContent = stages.CARRYING[0];
+      }
+      dropWasReady = ready;
+
+      trayMaterial.emissive.setHex(ready ? 0x39b54a : 0x0b291d);
+      trayMaterial.emissiveIntensity = ready ? 0.72 : 0.18;
+      const hint = ready ? '✨ 現在放下！' : '投遞口';
+      if (trayLabel.firstChild.nodeValue !== hint) trayLabel.firstChild.nodeValue = hint;
+      trimMaterial.emissiveIntensity = ready ? 0.92 : 0.22;
+
+      const rect = kioskFrame.getBoundingClientRect();
+      trayScreenPoint.set(zone.x, boxBounds.floorY + zone.wallH + 0.28, zone.z - zone.depth * 0.35).project(camera);
+      const x = (trayScreenPoint.x * 0.5 + 0.5) * rect.width;
+      const y = (-trayScreenPoint.y * 0.5 + 0.5) * rect.height;
+      trayLabel.style.left = THREE.MathUtils.clamp(x, 56, rect.width - 56) + 'px';
+      trayLabel.style.top = THREE.MathUtils.clamp(y, 52, rect.height - 28) + 'px';
+    }
+
+    function updateGoldenGiftEffects(now) {
+      const showGold = Boolean(goldenGift) && !goldenGift.grabbed && goldenGift !== clawState.droppingGift && appState.phase !== 'ENDED';
+      goldGiftLabel.hidden = !showGold;
+      goldAuraGroup.visible = showGold;
+      if (!showGold) return;
+
+      // Shimmering 3D halo around the Golden Gift
+      goldAuraGroup.position.set(goldenGift.x, goldenGift.y - goldenGift.hy + 0.03, goldenGift.z);
+      const s = 1 + 0.08 * Math.sin(now * 0.005);
+      goldAuraGroup.scale.setScalar(s);
+      goldGiftMaterials.paper.emissiveIntensity = 0.38 + 0.16 * Math.sin(now * 0.006);
+
+      // Clamped screen-space label so it never clips outside the frame!
+      const rect = kioskFrame.getBoundingClientRect();
+      tempProjVec.set(goldenGift.x, goldenGift.y + goldenGift.hy + 0.22, goldenGift.z).project(camera);
+      if (tempProjVec.z > 1) {
+        goldGiftLabel.hidden = true;
+        return;
+      }
+      const gx = (tempProjVec.x * 0.5 + 0.5) * rect.width;
+      const gy = (-tempProjVec.y * 0.5 + 0.5) * rect.height;
+      goldGiftLabel.style.left = THREE.MathUtils.clamp(gx, 78, rect.width - 78) + 'px';
+      goldGiftLabel.style.top = THREE.MathUtils.clamp(gy, 46, rect.height - 24) + 'px';
+    }
+
+    /* ==========================================================
+       8. FESTIVE CONFETTI & STARBURST CELEBRATION ENGINE
+       ========================================================== */
+    const confettiCanvas = document.getElementById('confetti-canvas');
+    const confettiCtx = confettiCanvas.getContext('2d');
+    const confettiParticles = [];
+    let confettiLogicalW = 800;
+    let confettiLogicalH = 600;
+
+    function launchConfetti(gift) {
+      const isGold = gift === goldenGift;
+      const colors = isGold
+        ? ['#ffbe35', '#ffe57f', '#fff6cc', '#ffffff', '#ff8f2b']
+        : ['#ffd166', '#ef476f', '#38b000', '#fff1b8', '#72efdd', '#ffffff'];
+      const center = tempProjVec.set(gift.x, gift.y + 0.32, gift.z).project(camera);
+      const x = (center.x * 0.5 + 0.5) * confettiLogicalW;
+      const y = (-center.y * 0.5 + 0.5) * confettiLogicalH;
+
+      const count = isGold ? 135 : 105;
+      for (let i = 0; i < count; i++) {
+        confettiParticles.push({
+          x: x + (Math.random() - 0.5) * 32,
+          y: y + (Math.random() - 0.5) * 24,
+          vx: (Math.random() - 0.5) * 15,
+          vy: -6.5 - Math.random() * 11,
+          size: 6 + Math.random() * 7.5,
+          shape: i % 5 === 0 ? 'star' : i % 3 === 0 ? 'circle' : 'rect',
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.26,
+          life: 1.0
+        });
+      }
+    }
+
+    function drawMiniStar(ctx, r) {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        const rad = i % 2 === 0 ? r : r * 0.45;
+        if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function updateConfetti(dt) {
+      if (confettiParticles.length === 0) return;
+      confettiCtx.clearRect(0, 0, confettiLogicalW, confettiLogicalH);
+
+      for (let i = confettiParticles.length - 1; i >= 0; i--) {
+        const c = confettiParticles[i];
+        c.vy += 21 * dt;
+        c.vx *= 0.99;
+        c.x += c.vx * dt * 55;
+        c.y += c.vy * dt * 55;
+        c.rot += c.vrot;
+        c.life -= dt * 0.36;
+
+        if (c.life <= 0 || c.y > confettiLogicalH + 35) {
+          confettiParticles.splice(i, 1);
+          continue;
+        }
+        confettiCtx.save();
+        confettiCtx.globalAlpha = Math.max(0, c.life);
+        confettiCtx.translate(c.x, c.y);
+        confettiCtx.rotate(c.rot);
+        confettiCtx.fillStyle = c.color;
+        if (c.shape === 'star') {
+          drawMiniStar(confettiCtx, c.size * 0.72);
+        } else if (c.shape === 'circle') {
+          confettiCtx.beginPath();
+          confettiCtx.arc(0, 0, c.size * 0.42, 0, Math.PI * 2);
+          confettiCtx.fill();
+        } else {
+          confettiCtx.fillRect(-c.size / 2, -c.size * 0.32, c.size, c.size * 0.64);
+        }
+        confettiCtx.restore();
+      }
+    }
+
+    /* ==========================================================
+       9. HIGH-DPI VECTOR ILLUSTRATED FLASHCARDS (ALL 16 WORDS!)
+       ========================================================== */
+    const rewardCard = document.getElementById('reward-card');
+    const rewardArt = document.getElementById('reward-art');
+    const rewardTitle = document.getElementById('reward-title');
+    const rewardSubtitle = document.getElementById('reward-subtitle');
+    const cardProgress = document.getElementById('card-progress');
+    const goldCardStep = document.getElementById('gold-card-step');
+    const listenCardButton = document.getElementById('btn-listen-card');
+    const collectionGrid = document.getElementById('collection-grid');
+    let visibleWord = '';
+    let visibleCardIndex = -1;
+
+    function speakEnglishWord(word) {
+      if (!word || !('speechSynthesis' in window)) return;
+      const speech = new SpeechSynthesisUtterance(word);
+      speech.lang = 'en-US';
+      speech.rate = 0.86;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(speech);
+    }
+
+    function paintCard(word, symbol, ink) {
+      paintCardToCanvas(rewardArt, word, symbol, ink);
+    }
+
+    function paintCardToCanvas(targetCanvas, word, symbol, ink) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const W = 392;
+      const H = 230;
+      if (targetCanvas.width !== Math.round(W * dpr) || targetCanvas.height !== Math.round(H * dpr)) {
+        targetCanvas.width = Math.round(W * dpr);
+        targetCanvas.height = Math.round(H * dpr);
+      }
+
+      const ctx = targetCanvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const midX = W / 2;
+      const midY = H / 2;
+
+      // Warm vintage parchment radial background
+      const backdrop = ctx.createRadialGradient(midX, midY, 24, midX, midY, W * 0.62);
+      backdrop.addColorStop(0, '#fffbf0');
+      backdrop.addColorStop(0.7, '#f8ebd1');
+      backdrop.addColorStop(1, '#e8d0a0');
+      ctx.fillStyle = backdrop;
+      ctx.fillRect(0, 0, W, H);
+
+      // Decorative double frame & corner flourishes
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(11, 11, W - 22, H - 22);
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(16, 16, W - 32, H - 32);
+      ctx.globalAlpha = 0.65;
+      ctx.fillStyle = ink;
+      for (const [x, y, r] of [[42, 42, 10], [88, 72, 6], [308, 46, 10], [348, 88, 12], [50, 178, 9], [332, 180, 8]]) {
+        ctx.beginPath();
+        ctx.moveTo(x - r, y);
+        ctx.quadraticCurveTo(x, y - 2, x, y - r);
+        ctx.quadraticCurveTo(x + 2, y, x + r, y);
+        ctx.quadraticCurveTo(x, y + 2, x, y + r);
+        ctx.quadraticCurveTo(x - 2, y, x - r, y);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.save();
+      ctx.translate(midX, midY + 2);
+
+      const line = (path, color, width) => {
+        ctx.beginPath();
+        path(ctx);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      };
+      const dot = (x, y, r, color) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      const poly = (pts, color) => {
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+      };
+
+      // Soft ground shadow oval
+      ctx.fillStyle = '#5c41241c';
+      ctx.beginPath();
+      ctx.ellipse(0, 74, 58, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      switch (word) {
+        case 'Santa': {
+          // Coat & face
+          poly([[-48, 72], [-34, 18], [34, 18], [48, 72]], '#c82840');
+          ctx.fillStyle = '#fff8ee';
+          ctx.fillRect(-8, 18, 16, 54);
+          dot(0, -10, 36, '#fbd0b0');
+          // Fluffy beard
+          for (const [bx, by, br] of [[-26, 8, 18], [26, 8, 18], [-16, 24, 21], [16, 24, 21], [0, 30, 24]]) {
+            dot(bx, by, br, '#ffffff');
+          }
+          // Mustache & rosy nose
+          dot(-12, -16, 3.8, '#2d1e18');
+          dot(12, -16, 3.8, '#2d1e18');
+          dot(-11, 3, 11, '#f5efe6');
+          dot(11, 3, 11, '#f5efe6');
+          dot(0, -5, 8, '#e35353');
+          // Santa hat
+          poly([[-38, -28], [38, -28], [46, -62], [8, -76]], '#c82840');
+          line(p => { p.moveTo(-36, -26); p.lineTo(36, -26); }, '#ffffff', 16);
+          dot(48, -58, 12, '#ffffff');
+          break;
+        }
+        case 'Elf': {
+          // Pointed ears
+          poly([[-34, -8], [-58, -22], [-36, 10]], '#f9cca8');
+          poly([[34, -8], [58, -22], [36, 10]], '#f9cca8');
+          // Collar & tunic
+          poly([[-44, 72], [-30, 22], [30, 22], [44, 72]], '#267350');
+          poly([[-32, 24], [-18, 42], [-6, 24], [0, 42], [10, 24], [22, 42], [32, 24]], '#d12c45');
+          dot(0, -4, 34, '#fbd2b3');
+          dot(-12, -8, 4, '#2c1e18');
+          dot(12, -8, 4, '#2c1e18');
+          dot(-20, 4, 6, '#f4978e');
+          dot(20, 4, 6, '#f4978e');
+          line(p => { p.moveTo(-10, 8); p.quadraticCurveTo(0, 18, 10, 8); }, '#8f342c', 3.2);
+          // Pointy green elf hat + golden bell
+          poly([[-38, -26], [38, -26], [30, -80], [-6, -68]], '#267350');
+          line(p => { p.moveTo(-37, -24); p.lineTo(37, -24); }, '#d12c45', 13);
+          dot(32, -80, 10, '#f5c242');
+          break;
+        }
+        case 'Snowman': {
+          dot(0, 36, 42, '#ffffff');
+          dot(0, -20, 30, '#ffffff');
+          line(p => { p.moveTo(-36, 6); p.lineTo(-68, -14); p.moveTo(36, 6); p.lineTo(68, -14); }, '#6e4730', 5);
+          // Scarf
+          line(p => { p.moveTo(-24, 5); p.lineTo(24, 5); p.lineTo(18, 34); }, '#cf2c46', 13);
+          // Top hat
+          ctx.fillStyle = '#263038';
+          ctx.fillRect(-22, -78, 44, 32);
+          ctx.fillRect(-34, -49, 68, 8);
+          ctx.fillStyle = '#cf2c46';
+          ctx.fillRect(-22, -55, 44, 6);
+          // Eyes, carrot nose & coal buttons
+          dot(-10, -26, 3.5, '#222');
+          dot(10, -26, 3.5, '#222');
+          poly([[0, -21], [26, -16], [0, -13]], '#f07c29');
+          dot(0, 24, 4, '#263038');
+          dot(0, 40, 4, '#263038');
+          dot(0, 56, 4, '#263038');
+          break;
+        }
+        case 'Gingerbread Man': {
+          line(p => { p.moveTo(-48, -6); p.lineTo(48, -6); p.moveTo(-30, 62); p.lineTo(0, 24); p.lineTo(30, 62); }, '#a85a32', 28);
+          line(p => { p.moveTo(0, -18); p.lineTo(0, 26); }, '#ba673d', 54);
+          dot(0, -46, 31, '#c26e41');
+          dot(-10, -51, 3.5, '#fff6e3');
+          dot(10, -51, 3.5, '#fff6e3');
+          line(p => { p.moveTo(-10, -39); p.quadraticCurveTo(0, -29, 10, -39); }, '#fff6e3', 3.2);
+          poly([[0, -20], [-14, -27], [-14, -13]], '#2d7a56');
+          poly([[0, -20], [14, -27], [14, -13]], '#2d7a56');
+          for (const y of [0, 15]) dot(0, y, 4.5, '#cf2c46');
+          break;
+        }
+        case 'Nutcracker': {
+          // Uniform jacket
+          ctx.fillStyle = '#c42842';
+          ctx.fillRect(-30, 14, 60, 58);
+          line(p => { p.moveTo(-18, 24); p.lineTo(18, 24); p.moveTo(-18, 40); p.lineTo(18, 40); p.moveTo(-18, 56); p.lineTo(18, 56); }, '#f5c547', 4);
+          dot(-32, 18, 10, '#f5c547');
+          dot(32, 18, 10, '#f5c547');
+          // Face & square beard
+          ctx.fillStyle = '#f6c8a2';
+          ctx.fillRect(-24, -22, 48, 36);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(-9, 10, 18, 28);
+          dot(-10, -8, 3.6, '#231c18');
+          dot(10, -8, 3.6, '#231c18');
+          line(p => { p.moveTo(-16, 4); p.quadraticCurveTo(-6, 0, 0, 4); p.quadraticCurveTo(6, 0, 16, 4); }, '#231c18', 3.2);
+          // Tall Shako soldier hat
+          ctx.fillStyle = '#232b35';
+          ctx.fillRect(-27, -76, 54, 54);
+          ctx.fillStyle = '#f5c547';
+          ctx.fillRect(-29, -28, 58, 7);
+          dot(0, -54, 9, '#f5c547');
+          break;
+        }
+        case 'Rudolph': {
+          for (const side of [-1, 1]) {
+            line(p => {
+              p.moveTo(side * 26, -34);
+              p.lineTo(side * 48, -70);
+              p.lineTo(side * 45, -84);
+              p.moveTo(side * 40, -56);
+              p.lineTo(side * 64, -62);
+            }, '#66432e', 7.5);
+            ctx.save();
+            ctx.translate(side * 40, -24);
+            ctx.rotate(side * -0.65);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 14, 26, 0, 0, Math.PI * 2);
+            ctx.fillStyle = '#9e5d3b';
+            ctx.fill();
+            ctx.restore();
+          }
+          ctx.beginPath();
+          ctx.ellipse(0, 8, 41, 50, 0, 0, Math.PI * 2);
+          ctx.fillStyle = '#b87c4f';
+          ctx.fill();
+          dot(-14, -2, 4.2, '#2d1c16');
+          dot(14, -2, 4.2, '#2d1c16');
+          dot(0, 30, 22, '#ff4d5a38');
+          dot(0, 30, 16, '#d92638');
+          dot(-5, 25, 4.5, '#ffb3b8');
+          break;
+        }
+        case 'Christmas Tree': {
+          ctx.fillStyle = '#6e472f';
+          ctx.fillRect(-12, 46, 24, 26);
+          poly([[0, 2], [-58, 50], [58, 50]], '#1f6145');
+          poly([[0, -32], [-46, 16], [46, 16]], '#287353');
+          poly([[0, -64], [-34, -16], [34, -16]], '#318560');
+          // Ornaments & top star
+          for (const [ox, oy, oc] of [[-22, 34, '#e0364c'], [20, 36, '#f5c542'], [-14, 2, '#f5c542'], [16, 4, '#60d6ff'], [0, -24, '#e0364c']]) {
+            dot(ox, oy, 6, oc);
+          }
+          ctx.save();
+          ctx.translate(0, -72);
+          ctx.fillStyle = '#f7c639';
+          drawMiniStar(ctx, 16);
+          ctx.restore();
+          break;
+        }
+        case 'Present': {
+          ctx.fillStyle = '#c82945';
+          ctx.fillRect(-44, -8, 88, 76);
+          ctx.fillStyle = '#d93450';
+          ctx.fillRect(-50, -26, 100, 22);
+          ctx.fillStyle = '#ffd25a';
+          ctx.fillRect(-10, -26, 20, 94);
+          ctx.fillRect(-44, 20, 88, 16);
+          line(p => {
+            p.moveTo(0, -26);
+            p.bezierCurveTo(-36, -64, -48, -22, 0, -26);
+            p.bezierCurveTo(48, -22, 36, -64, 0, -26);
+          }, '#f5bc38', 10);
+          break;
+        }
+        case 'Star': {
+          dot(0, -4, 68, '#ffe57f45');
+          ctx.save();
+          ctx.translate(0, -4);
+          ctx.fillStyle = '#f5b82e';
+          drawMiniStar(ctx, 64);
+          ctx.fillStyle = '#ffe27a';
+          drawMiniStar(ctx, 38);
+          ctx.restore();
+          break;
+        }
+        case 'Wreath': {
+          for (let i = 0; i < 28; i++) {
+            const angle = (i * Math.PI * 2) / 28;
+            ctx.save();
+            ctx.rotate(angle);
+            ctx.translate(58, 0);
+            ctx.rotate(0.55);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 21, 10, 0, 0, Math.PI * 2);
+            ctx.fillStyle = ['#235e47', '#3f784d', '#589162'][i % 3];
+            ctx.fill();
+            ctx.restore();
+            if (i % 4 === 0) dot(58 * Math.cos(angle), 58 * Math.sin(angle), 5.5, '#cf2c46');
+          }
+          line(p => {
+            p.moveTo(0, -58); p.lineTo(-22, -80); p.lineTo(-28, -58); p.lineTo(0, -58);
+            p.lineTo(22, -80); p.lineTo(28, -58); p.lineTo(0, -58);
+          }, '#c42742', 8);
+          dot(0, -58, 7, '#eb5e64');
+          break;
+        }
+        case 'Bell': {
+          dot(0, 46, 15, '#b87918');
+          ctx.beginPath();
+          ctx.moveTo(-48, 42);
+          ctx.quadraticCurveTo(-36, -42, 0, -46);
+          ctx.quadraticCurveTo(36, -42, 48, 42);
+          ctx.closePath();
+          ctx.fillStyle = '#f2b938';
+          ctx.fill();
+          line(p => { p.moveTo(-52, 42); p.lineTo(52, 42); }, '#ffd86b', 12);
+          line(p => {
+            p.moveTo(0, -48); p.lineTo(-22, -70); p.moveTo(0, -48); p.lineTo(22, -70);
+          }, '#c92944', 11);
+          dot(0, -48, 9, '#e3495a');
+          break;
+        }
+        case 'Toy': {
+          // Cute Christmas Teddy Bear
+          dot(-28, -48, 15, '#9e5c38');
+          dot(28, -48, 15, '#9e5c38');
+          dot(-28, -48, 8, '#deb08a');
+          dot(28, -48, 8, '#deb08a');
+          dot(-36, 22, 14, '#9e5c38');
+          dot(36, 22, 14, '#9e5c38');
+          dot(-24, 58, 15, '#8c4e2d');
+          dot(24, 58, 15, '#8c4e2d');
+          dot(0, 30, 34, '#a8643e');
+          dot(0, 32, 20, '#deb08a');
+          dot(0, -24, 32, '#b06b43');
+          dot(0, -16, 14, '#f0cbb0');
+          dot(-11, -30, 3.8, '#291a14');
+          dot(11, -30, 3.8, '#291a14');
+          dot(0, -20, 5.5, '#3b2319');
+          // Festive red bow tie
+          poly([[0, 2], [-18, -7], [-18, 11]], '#cf2c46');
+          poly([[0, 2], [18, -7], [18, 11]], '#cf2c46');
+          dot(0, 2, 5, '#ff6b7a');
+          break;
+        }
+        case 'Candy Cane': {
+          ctx.rotate(0.36);
+          const candy = p => { p.moveTo(-25, -32); p.arc(0, -32, 25, Math.PI, 0); p.lineTo(25, 68); };
+          line(candy, '#c42742', 26);
+          ctx.save();
+          ctx.setLineDash([15, 16]);
+          ctx.lineDashOffset = 4;
+          line(candy, '#fff9ed', 22);
+          ctx.restore();
+          break;
+        }
+        case 'Sleigh': {
+          // Curved golden runners
+          line(p => {
+            p.moveTo(-58, 52);
+            p.lineTo(44, 52);
+            p.quadraticCurveTo(72, 52, 68, 22);
+            p.moveTo(-34, 52); p.lineTo(-34, 32);
+            p.moveTo(26, 52); p.lineTo(26, 32);
+          }, '#d99b26', 6.5);
+          // Red sleigh carriage body
+          ctx.beginPath();
+          ctx.moveTo(-58, -14);
+          ctx.quadraticCurveTo(-48, 34, -24, 34);
+          ctx.lineTo(38, 34);
+          ctx.quadraticCurveTo(58, 34, 56, 0);
+          ctx.quadraticCurveTo(32, 8, 18, -4);
+          ctx.lineTo(-28, -4);
+          ctx.quadraticCurveTo(-40, -22, -58, -14);
+          ctx.closePath();
+          ctx.fillStyle = '#c42742';
+          ctx.fill();
+          line(p => { p.moveTo(-54, -12); p.quadraticCurveTo(-30, 0, 48, 2); }, '#f5ca56', 5);
+          break;
+        }
+        case 'Stocking': {
+          line(p => { p.moveTo(16, -48); p.lineTo(16, 20); p.quadraticCurveTo(14, 48, -42, 45); }, '#c42742', 50);
+          line(p => { p.moveTo(-10, -54); p.lineTo(42, -54); }, '#fffbf2', 22);
+          dot(-46, 44, 19, '#edb268');
+          line(p => {
+            p.moveTo(16, -24); p.lineTo(16, 8);
+            p.moveTo(0, -8); p.lineTo(32, -8);
+          }, '#ffe3b3', 3);
+          break;
+        }
+        case 'Ornament': {
+          line(p => { p.moveTo(0, -60); p.ellipse(0, -67, 9, 11, 0, Math.PI / 2, Math.PI * 2.5); }, '#b5802a', 4);
+          ctx.fillStyle = '#d49b35';
+          ctx.fillRect(-12, -59, 24, 14);
+          dot(0, 10, 56, '#b02c58');
+          line(p => {
+            p.moveTo(-50, -10); p.quadraticCurveTo(0, 12, 50, -10);
+            p.moveTo(-51, 28); p.quadraticCurveTo(0, 10, 51, 28);
+          }, '#f5c75c', 6.5);
+          dot(-22, -20, 9, '#ffc2cf');
+          break;
+        }
+        default: {
+          ctx.font = '128px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(symbol, 0, 4);
+        }
+      }
+      ctx.restore();
+    }
+
+    function renderCollectionGrid() {
+      collectionGrid.replaceChildren();
+      const almostCells = getAlmostCells();
+      const lineCells = getCellsInCompletedLines();
+      document.getElementById('bingo-collected').textContent = collectedCount();
+      document.getElementById('bingo-lines-text').textContent = `已連線 ${bingo.claimed.size} 條`;
+
+      VOCABULARY.forEach(([word, translation, symbol], index) => {
+        const has = bingo.cells[index];
+        const seen = cardEverSeen[index];
+        const inLine = lineCells.has(index);
+        const almost = almostCells.has(index);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mini-card'
+          + (has ? ' has-one' : '')
+          + (inLine ? ' in-line' : '')
+          + (almost ? ' almost' : '')
+          + (justBingoCells.has(index) ? ' just-bingo' : '')
+          + (index === visibleCardIndex ? ' active-word' : '');
+        btn.title = has
+          ? `${word}（${translation}）— 已收集${inLine ? '，已連線' : ''}，點擊查看並聽發音`
+          : almost
+            ? `${word} — 再收集這張就能連成一線！`
+            : seen ? `${word}（${translation}）— 本輪圖鑑尚未收集` : `${word} — 尚未收集`;
+
+        const icon = document.createElement('span');
+        icon.className = 'mini-icon';
+        icon.textContent = has || seen ? symbol : '🎁';
+        if (!has) icon.style.opacity = '0.45';
+
+        const label = document.createElement('span');
+        label.className = 'mini-word';
+        label.lang = 'en';
+        label.textContent = word;
+
+        const check = document.createElement('span');
+        check.className = 'mini-check';
+        check.textContent = inLine ? '★ BINGO' : has ? '✔ 已收集' : almost ? '差這張！' : '';
+
+        btn.append(icon, label, check);
+        btn.addEventListener('click', () => {
+          if (!seen) return;
+          showCard(index, null, 0);
+          speakEnglishWord(word);
+          webglCanvas.focus({ preventScroll: true });
+        });
+        collectionGrid.append(btn);
+      });
+    }
+
+    const roundWords = new Map();
+    const roundSummary = document.getElementById('round-summary');
+    const summaryList = document.getElementById('summary-list');
+    const summaryPrizeCallout = document.getElementById('summary-prize-callout');
+    const cardPlaceholder = document.getElementById('card-placeholder');
+
+    function showRoundSummary() {
+      document.getElementById('summary-total').textContent =
+        `禮物 ${appState.delivered} 份 · 單字卡 ${appState.cardsEarnedThisRound} 張`;
+
+      summaryPrizeCallout.hidden = appState.prizeSets === 0;
+      redemptionTicket.hidden = appState.prizeSets === 0;
+      if (appState.prizeSets > 0) {
+        summaryPrizeCallout.textContent = `🎉 BINGO！本局圖鑑連成 ${appState.bingoLinesThisRound} 條線，請至教務處扭扭蛋 ${appState.prizeSets} 次！`;
+        const code = generateTicketCode();
+        const nowStr = new Date().toLocaleString('zh-TW', {
+          month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
+        });
+        ticketCodeEl.textContent = code;
+        ticketMetaEl.textContent = `時間 ${nowStr} · 連線 ${appState.bingoLinesThisRound} 條 · 可扭蛋 ${appState.prizeSets} 次（可拍照存證）`;
+        appendRedemptionLog({
+          code,
+          time: nowStr,
+          lines: appState.bingoLinesThisRound,
+          prizes: appState.prizeSets
+        });
+      }
+
+      summaryList.replaceChildren();
+      for (const [index, count] of roundWords) {
+        const [word, translation, symbol] = VOCABULARY[index];
+        const item = document.createElement('li');
+
+        const emoji = document.createElement('span');
+        emoji.className = 'summary-emoji';
+        emoji.textContent = symbol;
+
+        const wrap = document.createElement('div');
+        wrap.className = 'summary-word-wrap';
+        const english = document.createElement('strong');
+        english.lang = 'en';
+        english.textContent = word;
+        const chinese = document.createElement('span');
+        chinese.textContent = translation;
+        wrap.append(english, chinese);
+
+        const quantity = document.createElement('span');
+        quantity.className = 'summary-qty';
+        quantity.textContent = `× ${count}`;
+
+        const speakBtn = document.createElement('button');
+        speakBtn.type = 'button';
+        speakBtn.className = 'summary-speak-btn';
+        speakBtn.textContent = '🔊 發音';
+        speakBtn.addEventListener('click', () => speakEnglishWord(word));
+
+        item.append(emoji, wrap, quantity, speakBtn);
+        summaryList.append(item);
+      }
+
+      document.getElementById('summary-empty').hidden = roundWords.size > 0;
+      roundSummary.hidden = false;
+    }
+
+    function showCard(index, result, goldStep) {
+      cardPlaceholder.hidden = true;
+      goldCardStep.hidden = goldStep === 0;
+      goldCardStep.textContent = goldStep ? `✨ 金色禮物 · 第 ${goldStep} / 2 張` : '';
+      rewardCard.classList.toggle('gold-bonus', goldStep > 0);
+
+      const [word, translation, symbol, ink] = VOCABULARY[index];
+      visibleWord = word;
+      visibleCardIndex = index;
+      rewardCard.style.setProperty('--card-ink', ink);
+      rewardTitle.textContent = word;
+      rewardSubtitle.textContent = translation;
+      const total = `圖鑑 ${collectedCount()}/16`;
+      if (!result) {
+        cardProgress.textContent = bingo.cells[index] ? `✔ 已收集 · ${total}` : `本輪尚未收集 · ${total}`;
+      } else if (result.newLines.length) {
+        cardProgress.textContent = `🎉 BINGO 連線 +${result.newLines.length}！`;
+      } else if (result.isNew) {
+        cardProgress.textContent = `${result.boardReset ? '🔄 新一輪圖鑑！' : '✨ 新卡片！'} ${total}`;
+      } else {
+        cardProgress.textContent = `重複卡（已收集過）· ${total}`;
+      }
+      paintCard(word, symbol, ink);
+      rewardCard.hidden = false;
+      renderCollectionGrid();
+      justBingoCells = new Set();
+
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        rewardCard.animate([
+          { opacity: 0.65, transform: 'scale(0.96)' },
+          { opacity: 1, transform: 'scale(1)' }
+        ], { duration: 220, easing: 'ease-out' });
+      }
+    }
+
+    function hideCard() {
+      cardPlaceholder.hidden = false;
+      rewardCard.hidden = true;
+      visibleCardIndex = -1;
+      if (visibleWord && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+      visibleWord = '';
+      renderCollectionGrid();
+    }
+
+    listenCardButton.hidden = !('speechSynthesis' in window);
+    listenCardButton.addEventListener('click', () => {
+      speakEnglishWord(visibleWord);
+      webglCanvas.focus({ preventScroll: true });
+    });
+
+    /* ==========================================================
+       10. INPUT CONTROLS, FOCUS SAFETY & LIFECYCLE
+       ========================================================== */
+    const keyDirections = {
+      ArrowLeft: 'left', KeyA: 'left',
+      ArrowRight: 'right', KeyD: 'right',
+      ArrowUp: 'up', KeyW: 'up',
+      ArrowDown: 'down', KeyS: 'down',
+      KeyQ: 'raise', KeyE: 'lower'
+    };
+    const heldKeys = new Set();
+    const pointerDirections = new Map();
+
+    function movementKey(event) {
+      return event.code in keyDirections ? event.code : event.key;
+    }
+
+    function syncMovement() {
+      const directions = new Set([
+        ...pointerDirections.values(),
+        ...[...heldKeys].map((code) => keyDirections[code])
+      ]);
+      appState.input.x = Number(directions.has('right')) - Number(directions.has('left'));
+      appState.input.y = Number(directions.has('raise')) - Number(directions.has('lower'));
+      appState.input.z = Number(directions.has('down')) - Number(directions.has('up'));
+      for (const button of movementButtons) {
+        button.classList.toggle('active', !button.disabled && directions.has(button.dataset.dir));
+      }
+    }
+
+    function clearMovement() {
+      heldKeys.clear();
+      pointerDirections.clear();
+      syncMovement();
+      // FIXED: Always silence Web Audio motor oscillator when tab blurs or hides!
+      sound.setMotorActive(false);
+    }
+
+    function handleGameAction() {
+      if (appState.phase === 'IDLE' || appState.phase === 'ENDED') {
+        startGameSession();
+        return;
+      }
+      updateRoundClock(performance.now());
+      if (appState.timer > 0) triggerGrabSequence();
+    }
+
+    actionButton.addEventListener('click', handleGameAction);
+    document.getElementById('btn-summary-replay').addEventListener('click', startGameSession);
+
+    for (const button of movementButtons) {
+      button.addEventListener('pointerdown', (event) => {
+        if (button.disabled || event.button !== 0) return;
+        event.preventDefault();
+        button.setPointerCapture(event.pointerId);
+        pointerDirections.set(event.pointerId, button.dataset.dir);
+        syncMovement();
+        if (button.classList.contains('height-button')) adjustClawHeight(appState.input.y * 0.10);
+      });
+      if (button.classList.contains('height-button')) {
+        button.addEventListener('click', (event) => {
+          if (event.detail === 0) adjustClawHeight(button.dataset.dir === 'raise' ? 0.22 : -0.22);
+        });
+      }
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        button.addEventListener(type, (event) => {
+          pointerDirections.delete(event.pointerId);
+          syncMovement();
+        });
+      }
+    }
+
+    window.addEventListener('keydown', (event) => {
+      const key = movementKey(event);
+      if (key in keyDirections) {
+        event.preventDefault();
+        heldKeys.add(key);
+        syncMovement();
+        return;
+      }
+      // FIXED: Spacebar ALWAYS controls gameplay action instead of accidentally re-clicking Mute/Listen!
+      if (event.code === 'Space') {
+        event.preventDefault();
+        if (!event.repeat) handleGameAction();
+        return;
+      }
+      if (event.code === 'Enter') {
+        if (event.target instanceof HTMLButtonElement && event.target !== actionButton) return;
+        event.preventDefault();
+        if (!event.repeat) handleGameAction();
+      }
+    });
+
+    window.addEventListener('keyup', (event) => {
+      if (heldKeys.delete(movementKey(event))) syncMovement();
+    });
+    window.addEventListener('blur', clearMovement);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) clearMovement();
+    });
+
+    const muteButton = document.getElementById('btn-mute');
+    muteButton.addEventListener('click', () => {
+      appState.muted = !appState.muted;
+      muteButton.textContent = appState.muted ? '🔇' : '🔊';
+      muteButton.setAttribute('aria-label', appState.muted ? '開啟音效' : '靜音');
+      muteButton.setAttribute('aria-pressed', String(appState.muted));
+      if (appState.muted) sound.setMotorActive(false);
+      webglCanvas.focus({ preventScroll: true });
+    });
+
+    const fullscreenButton = document.getElementById('btn-fullscreen');
+    fullscreenButton.hidden = !document.fullscreenEnabled;
+    fullscreenButton.addEventListener('click', async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch {
+        fullscreenButton.hidden = true;
+      }
+      webglCanvas.focus({ preventScroll: true });
+    });
+    document.addEventListener('fullscreenchange', () => {
+      const label = document.fullscreenElement ? '離開全螢幕' : '全螢幕';
+      fullscreenButton.setAttribute('aria-label', label);
+      fullscreenButton.title = label;
+    });
+
+    /* ==========================================================
+       11. MAIN ANIMATION LOOP
+       ========================================================== */
+    let lastTime = 0;
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
+      lastTime = now;
+
+      if (cameraControl.pointerId === null) {
+        cameraControl.yawOffset = THREE.MathUtils.lerp(cameraControl.yawOffset, 0, dt * 3.2);
+        cameraControl.pitchOffset = THREE.MathUtils.lerp(cameraControl.pitchOffset, 0, dt * 3.2);
+      }
+
+      const camDist = cameraControl.baseZ;
+      camera.position.set(
+        THREE.MathUtils.clamp(Math.sin(cameraControl.yawOffset) * camDist, -boxBounds.halfW + 0.4, boxBounds.halfW - 0.4),
+        cameraControl.baseY + Math.sin(cameraControl.pitchOffset) * 3.0,
+        Math.cos(cameraControl.yawOffset) * camDist
+      );
+      camera.lookAt(0, (boxBounds.floorY + boxBounds.ceilY) * 0.5 - 0.72, 0);
+      camera.updateMatrixWorld();
+
+      updateRoundClock(now);
+      updateClawAndGameplay(dt);
+      sampleClawMotion();
+      stepPrizePhysics(dt, appState.phase !== 'IDLE' && appState.phase !== 'ENDED');
+      updateDeliveryIndicator(now);
+      updateGoldenGiftEffects(now);
+      updateWorkshopSnow(now);
+      renderer.render(scene, camera);
+      updateConfetti(dt);
+    }
+
+    /* ==========================================================
+       12. HIDDEN TEACHER SETTINGS DRAWER (LONG-PRESS 2.5s / Ctrl+Shift+T)
+       ========================================================== */
+    const teacherModal = document.getElementById('teacher-modal');
+    const teacherTrigger = document.getElementById('teacher-trigger');
+    const teacherLogList = document.getElementById('teacher-log-list');
+    let teacherHoldTimer = null;
+
+    function syncTeacherModalUI() {
+      const syncGroup = (id, currentVal) => {
+        for (const btn of document.querySelectorAll(`#${id} button`)) {
+          btn.classList.toggle('selected', String(btn.dataset.val) === String(currentVal));
+        }
+      };
+      syncGroup('setting-board-mode', kioskConfig.boardMode);
+      syncGroup('setting-duration', kioskConfig.roundSeconds);
+      syncGroup('setting-perf', kioskConfig.perfMode);
+      syncGroup('setting-volume', kioskConfig.volumeScale);
+
+      const logs = loadRedemptionLog();
+      teacherLogList.replaceChildren();
+      if (!logs.length) {
+        const empty = document.createElement('li');
+        empty.textContent = '目前尚無扭蛋兌換紀錄';
+        teacherLogList.append(empty);
+      } else {
+        for (const entry of logs) {
+          const li = document.createElement('li');
+          li.innerHTML = `<strong>${entry.code}</strong><span>${entry.time} · 連線 ${entry.lines} 條 · 扭蛋 ${entry.prizes} 次</span>`;
+          teacherLogList.append(li);
+        }
+      }
+    }
+
+    function openTeacherModal() {
+      pauseClock();
+      syncTeacherModalUI();
+      teacherModal.hidden = false;
+    }
+
+    function closeTeacherModal() {
+      teacherModal.hidden = true;
+      if (wordSpotlight.hidden) resumeClock();
+      webglCanvas.focus({ preventScroll: true });
+    }
+
+    teacherTrigger.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      clearTimeout(teacherHoldTimer);
+      teacherHoldTimer = setTimeout(openTeacherModal, 2500);
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {
+      teacherTrigger.addEventListener(ev, () => clearTimeout(teacherHoldTimer));
+    }
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.shiftKey && (e.code === 'KeyT' || e.key === 'T')) {
+        e.preventDefault();
+        if (teacherModal.hidden) openTeacherModal();
+        else closeTeacherModal();
+      }
+    });
+    document.getElementById('btn-teacher-close').addEventListener('click', closeTeacherModal);
+    teacherModal.addEventListener('click', (e) => {
+      if (e.target === teacherModal) closeTeacherModal();
+    });
+
+    document.getElementById('setting-board-mode').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-val]');
+      if (!btn) return;
+      kioskConfig.boardMode = btn.dataset.val;
+      saveKioskConfig();
+      syncTeacherModalUI();
+    });
+
+    document.getElementById('setting-duration').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-val]');
+      if (!btn) return;
+      kioskConfig.roundSeconds = Number(btn.dataset.val);
+      saveKioskConfig();
+      stages.IDLE[0] = `點擊下方「開始遊戲」展開 ${kioskConfig.roundSeconds} 秒挑戰！`;
+      if (appState.phase === 'IDLE') {
+        showRoundTime(kioskConfig.roundSeconds);
+        gameInstruction.textContent = stages.IDLE[0];
+      }
+      syncTeacherModalUI();
+    });
+
+    document.getElementById('setting-perf').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-val]');
+      if (!btn) return;
+      kioskConfig.perfMode = btn.dataset.val;
+      saveKioskConfig();
+      applyPerformanceMode();
+      syncTeacherModalUI();
+    });
+
+    document.getElementById('setting-volume').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-val]');
+      if (!btn) return;
+      kioskConfig.volumeScale = Number(btn.dataset.val);
+      saveKioskConfig();
+      sound.playTick(false);
+      syncTeacherModalUI();
+    });
+
+    document.getElementById('btn-teacher-reset-board').addEventListener('click', () => {
+      resetFreshRoundBoard();
+      hideCard();
+      syncTeacherModalUI();
+    });
+
+    document.getElementById('btn-teacher-clear-log').addEventListener('click', () => {
+      try { localStorage.removeItem(KIOSK_LOG_KEY); } catch {}
+      syncTeacherModalUI();
+    });
+
+    window.addEventListener('resize', updateViewportLayout);
+
+    let appInitialized = false;
+    function initApp() {
+      if (appInitialized) return;
+      appInitialized = true;
+      try {
+        applyPerformanceMode();
+        showRoundTime(kioskConfig.roundSeconds);
+        renderCollectionGrid();
+        updateViewportLayout();
+        selectGoldenGift();
+        clawState.y = clawState.restY;
+        setPhase('IDLE');
+
+        lastTime = performance.now();
+        requestAnimationFrame(animate);
+      } catch (err) {
+        console.error('Initialization error:', err);
+      }
+    }
+
+    if (document.readyState === 'complete') {
+      initApp();
+    } else {
+      window.addEventListener('load', initApp);
+    }
+  </script>
+</body>
+</html>
